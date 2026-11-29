@@ -84,23 +84,26 @@ function drawSeated(B, p) {
   const light = (x, y) => { const dx = x - px, dy = y - py; const up = dy < 0 ? 1 : Math.exp(-dy / (7 * s)); const d2 = dx * dx * 1.4 + (dy < 0 ? dy * dy * 0.55 : dy * dy); return P.pk * up * Math.exp(-d2 / (2 * sig * sig)); };
   const gapMin = 4.2; // 线距下限（像素），防止压缩后糊成一片、出摩尔纹
 
-  // 头：像地球仪的纬线一样绕着头排线
-  const hg = Math.max(gapMin, 4.6 * s), nLat = Math.floor(2 * ry / hg);
+  // 头：顺着脸的弧度竖着排线（经线）。屏幕在下面，所以只有下巴、鼻尖这一圈被照亮，头顶是头发，留黑
   const cr = Math.cos(rot), sr = Math.sin(rot);
   const tr = (x, y) => [hx + x * cr - y * sr, hy + x * sr + y * cr];
-  for (let j = 1; j < nLat; j++) {
-    const v = -1 + 2 * j / nLat, yy = v * ry, hw = rx * Math.sqrt(1 - v * v);
-    const pts = [];
-    for (let i = 0; i <= 18; i++) { const u = -1 + 2 * i / 18; const [a, b] = tr(u * hw, yy + (1 - u * u) * ry * 0.12 * (0.4 + P.bow)); pts.push(a, b); }
-    strokeLit(B, pts, light, { wMin: 0.3, wMax: 1.15 });
+  const faceLit = (x, y) => { // 头内的局部坐标：越靠下巴越亮
+    const lx = (x - hx) * cr + (y - hy) * sr, ly = -(x - hx) * sr + (y - hy) * cr;
+    const v = ly / ry; return light(x, y) * clamp((v + 0.15) / 0.9) * (1 - 0.35 * Math.abs(lx / rx));
+  };
+  const hg = Math.max(gapMin, 4.2 * s), nLon = Math.floor(2 * rx / hg);
+  for (let j = 1; j < nLon; j++) {
+    const u = -1 + 2 * j / nLon, pts = [];
+    for (let i = 0; i <= 16; i++) { const v = -0.2 + 1.2 * i / 16; const w = Math.sqrt(Math.max(0, 1 - v * v)); pts.push(...tr(u * rx * w, v * ry)); }
+    strokeLit(B, pts, faceLit, { wMin: 0.3, wMax: 1.2 });
   }
-  // 头的轮廓：只在被照到的一侧出现，背光的一侧融进黑里
-  { const pts = []; for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2; const [x, y] = tr(Math.cos(a) * rx, Math.sin(a) * ry); pts.push(x, y); }
-    strokeLit(B, pts, (x, y) => light(x, y) * 1.25, { wMin: 0.35, wMax: 1.6, taper: false }); }
-  // 头发：顶上几道顺着头发方向的长线，只吃一点环境光
-  for (let k = 0; k < 4; k++) { const pts = []; const off = (k - 1.5) * 6 * s;
-    for (let i = 0; i <= 10; i++) { const u = i / 10; const [x, y] = tr(off + Math.sin(u * 2.2) * 3 * s, -ry + u * ry * 0.7); pts.push(x, y); }
-    strokeLit(B, pts, light, { wMin: 0.25, wMax: 0.7, ambient: 0.05 }); }
+  // 下巴的轮廓：只有下半圈，被照得最亮
+  { const pts = []; for (let i = 0; i <= 24; i++) { const a = Math.PI * (0.05 + 0.9 * i / 24); pts.push(...tr(Math.cos(a) * rx, Math.sin(a) * ry)); }
+    strokeLit(B, pts, (x, y) => faceLit(x, y) * 1.4, { wMin: 0.35, wMax: 1.7 }); }
+  // 头发：头顶几道顺着头发的长线，几乎不亮，只勾出头的形状
+  for (let k = 0; k < 5; k++) { const pts = []; const a0 = Math.PI * (1.1 + k * 0.2);
+    for (let i = 0; i <= 10; i++) { const a = a0 + i / 10 * 0.5; pts.push(...tr(Math.cos(a) * rx * 1.02, Math.sin(a) * ry * 1.02)); }
+    strokeLit(B, pts, (x, y) => 0.06 + light(x, y) * 0.25, { wMin: 0.25, wMax: 0.6 }); }
 
   // 身子：顺着肩线往下一道道排
   const sh = 58 * s * P.sh, lean = P.lean * s * f, bg = Math.max(gapMin, 5.2 * s), nb = Math.floor(70 * s / bg);
@@ -117,11 +120,6 @@ function drawSeated(B, p) {
   // 手：两根手指的小弧，只在屏幕正上方被照到一点
   for (const side of [-1, 1]) { const pts = []; for (let i = 0; i <= 6; i++) { const u = i / 6; pts.push(px + side * (10 + u * 3) * s, py - u * 6 * s); } strokeLit(B, pts, (x, y) => light(x, y) * 0.6, { wMin: 0.25, wMax: 0.8 }); }
 
-  // 桌面上自己的一小片光：几道横向的短刻线
-  const dy = p.y + 78 * s;
-  for (let k = 0; k < 6; k++) { const yy = dy + k * Math.max(gapMin, 4 * s), half = (26 - k * 3) * s * P.pk; const pts = [];
-    for (let i = 0; i <= 10; i++) pts.push(px - half + 2 * half * i / 10, yy);
-    strokeLit(B, pts, (x, y) => 0.85 * P.pk * Math.exp(-((x - px) ** 2) / (2 * (16 * s) ** 2)) * (1 - k / 6), { wMin: 0.25, wMax: 1.0 }); }
   return { px, py, s, pk: P.pk, rot: -0.3 * f };
 }
 
@@ -139,12 +137,12 @@ function drawHer(B, ctx, her, warm = 0.5) {
   const lx = x, ly = top - 120 * s, sig = 210 * s;
   const light = (a, b) => warm * Math.exp(-((a - lx) ** 2 + (b - ly) ** 2) / (2 * sig * sig)) * 1.6;
   const hx = x, hy = top + 28 * s, rx = 22 * s, ry = 26 * s;
-  // 头：纬线
-  for (let j = 1; j < 11; j++) { const v = -1 + 2 * j / 11, yy = v * ry, hw = rx * Math.sqrt(1 - v * v), pts = [];
-    for (let i = 0; i <= 18; i++) { const u = -1 + 2 * i / 18; pts.push(hx + u * hw, hy + yy + (1 - u * u) * ry * 0.1); }
+  // 头：经线，头顶的暖光只照到头顶和额头一圈
+  for (let j = 1; j < 10; j++) { const u = -1 + 2 * j / 10, pts = [];
+    for (let i = 0; i <= 16; i++) { const v = -1 + 1.25 * i / 16; const w = Math.sqrt(Math.max(0, 1 - v * v)); pts.push(hx + u * rx * w, hy + v * ry); }
     strokeLit(B, pts, light, { wMin: 0.3, wMax: 1.1, rgb: INK_WARM }); }
-  { const pts = []; for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2; pts.push(hx + Math.cos(a) * rx, hy + Math.sin(a) * ry); }
-    strokeLit(B, pts, (a, b) => light(a, b) * 1.2, { wMin: 0.4, wMax: 1.6, taper: false, rgb: INK_WARM, ambient: 0.1 }); }
+  { const pts = []; for (let i = 0; i <= 30; i++) { const a = Math.PI * (1.0 + i / 30); pts.push(hx + Math.cos(a) * rx, hy + Math.sin(a) * ry); }
+    strokeLit(B, pts, (a, b) => light(a, b) * 1.2, { wMin: 0.4, wMax: 1.6, rgb: INK_WARM, ambient: 0.1 }); }
   // 身子：开衫的两片衣襟 + 中间的 T 恤，竖向排线顺着衣服往下
   const sy = hy + ry + 8 * s, bodyH = 190 * s, sh = 56 * s;
   const edge = (u, side) => x + side * (sh * (0.55 + 0.45 * Math.min(1, u * 3)) + u * 8 * s);
@@ -165,9 +163,22 @@ function drawHer(B, ctx, her, warm = 0.5) {
   return { stainX: x + 14 * s, stainY: sy + 62 * s, s };
 }
 
+function drawDesks(B, room, W) {
+  // 每排一条桌沿：远看是一道发丝线，被屏幕照到的那一段亮起来，下面再刻两三道短线当桌面反光
+  const rows = new Map(); for (const p of room.people) { const k = p.r; if (!rows.has(k)) rows.set(k, []); rows.get(k).push(p); }
+  for (const ps of rows.values()) {
+    const s = ps[0].s, y = ps[0].y + 70 * s;
+    const lit = (x) => ps.reduce((m, p) => Math.max(m, p.pose.pk * Math.exp(-((x - (p.x + p.pose.ph[0] * p.s * p.flip)) ** 2) / (2 * (34 * p.s) ** 2))), 0);
+    for (let k = 0; k < 3; k++) { const pts = [], yy = y + k * Math.max(4.2, 4.5 * s);
+      for (let i = 0; i <= 160; i++) pts.push(-W * 0.2 + W * 1.4 * i / 160, yy);
+      strokeLit(B, pts, (x) => lit(x) * (0.75 - k * 0.22), { wMin: 0.25, wMax: 0.95, taper: false, ambient: k === 0 ? 0.06 : 0 }); }
+  }
+}
+
 export function drawRoom(ctx, W, H, room, { zoom = 1, cx = W / 2, cy = H / 2, herWarm = 0.5 } = {}) {
   const B = Batch();
   ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-cx, -cy);
+  drawDesks(B, room, W); B.flush(ctx);
   const screens = [];
   const behind = room.people.filter(p => p.y <= room.her.y), front = room.people.filter(p => p.y > room.her.y);
   for (const p of behind) screens.push(drawSeated(B, p));

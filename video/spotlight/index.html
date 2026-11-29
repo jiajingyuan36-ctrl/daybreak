@@ -133,7 +133,9 @@ function focusBox(x, y, size, { lock = 1, alpha = 1, dashed = false } = {}) {
 }
 
 // ── 字幕 ───────────────────────────────────────────────
+const NOCAP = new URLSearchParams(location.search).get('nocap') === '1';
 function caption(text, { y = H * 0.80, size = 52, alpha = 1, font = SERIF, weight = 400 } = {}) {
+  if (NOCAP) return;
   const parts = []; let k = null, buf = '';
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
