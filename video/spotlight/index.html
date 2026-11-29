@@ -15,326 +15,245 @@
 <canvas id="c"></canvas>
 <script type="module" src="./preview.js"></script>
 <script type="module">
-// 聚光灯效应 · 风格帧阶段。系列视觉沿用第 1 期：暖黑底、暖色聚光、象牙白细线人物、琥珀强调、浮尘、颗粒。
-// 本期新增：琥珀色对焦框（找焦、锁定）、每个人自己的冷白手机光。
-import { DUR, SHOTS } from './timeline.js';
-import { buildRoom, drawRoom } from './engrave.js';
-import { seg, lerp, clamp, ease, glide, spring, shake, hash, noise1, stageSize, setupCanvas, loadFonts } from './motion.js';
+// 聚光灯效应 · 成片。白线版画画法（engrave.js）：明暗只靠刻线的疏密，琥珀色只给对焦框和咖啡渍。
+// 时间全部来自 timeline.js（由口播真实时间推出）。画面只由 t 决定。
+import { DUR, L, T, HEARTBEATS, SHOTS } from './timeline.js';
+import { buildRoom, drawRoom, drawMacro, drawShirt, hatchBar, Batch, INK, INK_WARM, AMBER_RGB } from './engrave.js';
+import { seg, lerp, clamp, ease, glide, spring, shake, hash, stageSize, setupCanvas, loadFonts } from './motion.js';
 
 const { W, H } = stageSize();
 const ctx = setupCanvas(document.getElementById('c'), W, H);
 const U = W / 1080;
-const C = { bg: '#0A0A0B', amber: '#E8B04A', red: '#C8473D', ivory: '#F2EDE4', cold: '#8A8F96', spot: '#33261A', phone: '217,230,242' };
-const SERIF = '"DSerif1","DSerif2","DSans",serif';
-const SANS = '"DSans",sans-serif';
-
-// ── 屋子：一排排坐着的人（0 = 最远一排）──────────────────
-const ROWS = 7, HOR = H * 0.22, FLOOR = H * 0.74;
-const rowY = r => HOR + Math.pow(r / (ROWS - 1), 1.35) * (FLOOR - HOR);
-const rowS = r => 0.42 + 0.78 * (r / (ROWS - 1));
-const PEOPLE = [];
-for (let r = 0; r < ROWS; r++) {
-  const s = rowS(r), gap = 158 * s * U, y = rowY(r);
-  const n = Math.ceil(W * 1.5 / gap);
-  for (let i = 0; i < n; i++) {
-    const x = W / 2 + (i - (n - 1) / 2) * gap + (hash(r * 97 + i, 3) - 0.5) * gap * 0.45;
-    if (Math.abs(x - W / 2) < 62 * s * U) continue;               // 中间是过道
-    if (hash(r * 131 + i, 7) < 0.18) continue;                     // 空座
-    PEOPLE.push({ r, x, y: y + (hash(i, r) - 0.5) * 14 * s * U, s: s * (0.9 + hash(i, r + 3) * 0.2), bow: hash(i * 3, r) , tilt: (hash(i * 5 + r, 11) - 0.5) * 0.25, glow: 0.65 + hash(i + r * 31, 5) * 0.35, side: hash(i, r + 9) < 0.5 ? -1 : 1 });
-  }
-}
-// 前排靠近画面中间的人，用来放对焦框
-const FRONT = PEOPLE.filter(p => p.r >= 3 && Math.abs(p.x - W / 2) < W * 0.46).sort((a, b) => hash(a.x | 0, 1) - hash(b.x | 0, 1)).slice(0, 12);
-const HER = { x: W / 2, y: rowY(4.4), s: rowS(4.4) * 1.0 };
-
-function personPath(p, bodyOnly = false) {
-  const s = p.s * U, x = p.x, y = p.y;
-  ctx.beginPath();
-  // 肩膀和上身（坐着，往前倾）
-  ctx.moveTo(x - 64 * s, y + 96 * s);
-  ctx.bezierCurveTo(x - 62 * s, y + 40 * s, x - 34 * s, y + 22 * s, x - 12 * s, y + 18 * s);
-  ctx.lineTo(x + 12 * s, y + 18 * s);
-  ctx.bezierCurveTo(x + 34 * s, y + 22 * s, x + 62 * s, y + 40 * s, x + 64 * s, y + 96 * s);
-  ctx.closePath();
-  if (!bodyOnly) ctx.ellipse(x + p.tilt * 20 * s, y - 6 * s + (p.bow || 0) * 6 * s, 24 * s, 28 * s, p.tilt, 0, Math.PI * 2);
-}
-function drawPerson(p, { light = 1, line = 0.13, dark = 1 } = {}) {
-  const s = p.s * U, hx = p.x + p.tilt * 20 * s, hy = p.y - 6 * s + p.bow * 6 * s;
-  ctx.save();
-  personPath(p);
-  ctx.fillStyle = '#0D0D0F'; ctx.globalAlpha = dark; ctx.fill(); ctx.globalAlpha = 1;
-  ctx.strokeStyle = C.ivory; ctx.globalAlpha = line; ctx.lineWidth = 1.3 * U; personPath(p); ctx.stroke(); ctx.globalAlpha = 1;
-  if (light > 0) {
-    const L = light * p.glow, px = hx + p.side * 4 * s, py = hy + 40 * s;
-    // 脸的下半部被屏幕照亮
-    ctx.save(); ctx.beginPath(); ctx.ellipse(hx, hy, 24 * s, 28 * s, p.tilt, 0, Math.PI * 2); ctx.clip();
-    const g = ctx.createRadialGradient(px, py, 0, px, py, 46 * s);
-    g.addColorStop(0, `rgba(${C.phone},${0.95 * L})`); g.addColorStop(0.55, `rgba(${C.phone},${0.35 * L})`); g.addColorStop(1, `rgba(${C.phone},0)`);
-    ctx.fillStyle = g; ctx.fillRect(hx - 30 * s, hy - 34 * s, 60 * s, 70 * s); ctx.restore();
-    // 屏幕的一道边光（屏幕朝着他自己，我们只看到一条亮边）
-    ctx.save(); ctx.translate(px, py); ctx.rotate(-0.25 * p.side);
-    ctx.strokeStyle = `rgba(${C.phone},${0.9 * L})`; ctx.lineWidth = 2.2 * U * Math.max(0.6, p.s);
-    ctx.shadowColor = `rgba(${C.phone},0.9)`; ctx.shadowBlur = 10 * s;
-    ctx.beginPath(); ctx.moveTo(-10 * s, 0); ctx.lineTo(10 * s, 0); ctx.stroke(); ctx.restore();
-    // 光晕：屏幕光在空气里的一小团
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const h2 = ctx.createRadialGradient(px, py - 6 * s, 0, px, py - 6 * s, 70 * s);
-    h2.addColorStop(0, `rgba(${C.phone},${0.16 * L})`); h2.addColorStop(1, `rgba(${C.phone},0)`);
-    ctx.fillStyle = h2; ctx.fillRect(px - 70 * s, py - 76 * s, 140 * s, 140 * s); ctx.restore();
-  }
-  ctx.restore();
-}
-function drawDesks(alpha = 0.07) {
-  for (let r = 0; r < ROWS; r++) {
-    const y = rowY(r) + 88 * rowS(r) * U;
-    const g = ctx.createLinearGradient(0, 0, W, 0);
-    g.addColorStop(0, 'rgba(242,237,228,0)'); g.addColorStop(0.5, `rgba(242,237,228,${alpha})`); g.addColorStop(1, 'rgba(242,237,228,0)');
-    ctx.fillStyle = g; ctx.fillRect(-W * 0.2, y, W * 1.4, 1.5 * U);
-  }
-}
-// 她：站在过道里
-function drawHer({ warm = 1, line = 0.55 } = {}) {
-  const s = HER.s * U * 1.08, x = HER.x, y = HER.y - 150 * s;
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(x, y, 25 * s, 29 * s, 0.12, 0, Math.PI * 2);                         // 低着头
-  ctx.moveTo(x - 58 * s, y + 250 * s);
-  ctx.bezierCurveTo(x - 60 * s, y + 90 * s, x - 40 * s, y + 46 * s, x - 12 * s, y + 38 * s);
-  ctx.lineTo(x + 12 * s, y + 38 * s);
-  ctx.bezierCurveTo(x + 40 * s, y + 46 * s, x + 60 * s, y + 90 * s, x + 58 * s, y + 250 * s);
-  ctx.lineTo(x + 30 * s, y + 250 * s); ctx.lineTo(x + 26 * s, y + 420 * s); ctx.lineTo(x + 6 * s, y + 420 * s); ctx.lineTo(x, y + 270 * s);
-  ctx.lineTo(x - 6 * s, y + 420 * s); ctx.lineTo(x - 26 * s, y + 420 * s); ctx.lineTo(x - 30 * s, y + 250 * s); ctx.closePath();
-  ctx.fillStyle = '#16130F'; ctx.fill();
-  ctx.save(); ctx.clip();
-  const g = ctx.createRadialGradient(x, y - 60 * s, 0, x, y - 60 * s, 380 * s);
-  g.addColorStop(0, `rgba(232,176,74,${0.42 * warm})`); g.addColorStop(1, 'rgba(232,176,74,0)');
-  ctx.fillStyle = g; ctx.fillRect(x - 200 * s, y - 100 * s, 400 * s, 560 * s);
-  ctx.restore();
-  ctx.strokeStyle = C.ivory; ctx.globalAlpha = line; ctx.lineWidth = 2 * U; ctx.stroke();
-  ctx.globalAlpha = 1;
-  // 胸口那一点
-  ctx.fillStyle = `rgba(190,130,70,${0.55 + 0.35 * warm})`; ctx.beginPath(); ctx.ellipse(x + 16 * s, y + 104 * s, 7 * s, 6 * s, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  return { x, y, s, stainX: x + 16 * s, stainY: y + 104 * s, feetY: y + 420 * s };
-}
-
-// ── 对焦框（手机相机那种：方框 + 四边中点的小刻度）────────────
-function focusBox(x, y, size, { lock = 1, alpha = 1, dashed = false } = {}) {
-  const h = size / 2, k = 1 + (1 - lock) * 0.22;
-  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
-  ctx.strokeStyle = C.amber; ctx.globalAlpha = alpha * (0.55 + 0.45 * lock); ctx.lineWidth = 2.6 * U / k;
-  if (dashed) ctx.setLineDash([10 * U, 8 * U]);
-  ctx.shadowColor = 'rgba(232,176,74,0.5)'; ctx.shadowBlur = 8 * U * lock;
-  ctx.strokeRect(-h, -h, size, size);
-  ctx.setLineDash([]);
-  const tk = size * 0.08;
-  [[0, -h, 0, -h + tk], [0, h, 0, h - tk], [-h, 0, -h + tk, 0], [h, 0, h - tk, 0]].forEach(([a, b2, c, d]) => { ctx.beginPath(); ctx.moveTo(a, b2); ctx.lineTo(c, d); ctx.stroke(); });
-  ctx.restore();
-}
-
-// ── 字幕 ───────────────────────────────────────────────
+const SERIF = '"DSerif1","DSerif2","DSans",serif', SANS = '"DSans",sans-serif';
 const NOCAP = new URLSearchParams(location.search).get('nocap') === '1';
-function caption(text, { y = H * 0.80, size = 52, alpha = 1, font = SERIF, weight = 400 } = {}) {
+const ROOM = buildRoom(W, H);
+const near = (row, x) => ROOM.people.filter(p => p.r === row).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
+const BOY = near(5, ROOM.her.x + 200 * U), GIRL = near(7, W * 0.26);
+const CROWD = ROOM.people.filter(p => p.r >= 3 && Math.abs(p.x - W / 2) < W * 0.47).sort((a, b) => hash(a.id, 7) - hash(b.id, 7)).slice(0, 16);
+const KEEP = new Set(CROWD.slice(0, 2).map(p => p.id));
+
+// ── 叠加层 ─────────────────────────────────────────────
+function focusBox(x, y, size, { lock = 1, alpha = 1, dashed = false } = {}) {
+  if (alpha <= 0.01) return;
+  const h = size / 2, k = 1 + (1 - lock) * 0.25;
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+  ctx.strokeStyle = `rgba(${AMBER_RGB},${alpha * (0.6 + 0.4 * lock)})`; ctx.lineWidth = 2.2 * U / k;
+  if (dashed) ctx.setLineDash([9 * U, 7 * U]);
+  const c = size * 0.22;
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.beginPath(); ctx.moveTo(sx * h, sy * h - sy * c); ctx.lineTo(sx * h, sy * h); ctx.lineTo(sx * h - sx * c, sy * h); ctx.stroke(); }
+  ctx.setLineDash([]);
+  const tk = size * 0.07; ctx.lineWidth = 1.4 * U / k;
+  for (const [a, b2, c2, d] of [[0, -h, 0, -h + tk], [0, h, 0, h - tk], [-h, 0, -h + tk, 0], [h, 0, h - tk, 0]]) { ctx.beginPath(); ctx.moveTo(a, b2); ctx.lineTo(c2, d); ctx.stroke(); }
+  ctx.restore();
+}
+function hunt(t, t0, x, y, size, alpha = 1) {
+  if (t < t0 - 0.6) return;
+  const u = t - (t0 - 0.6), j = u < 0.6 ? (1 - u / 0.6) : 0;
+  const ox = Math.sin(u * 23) * 18 * U * j, oy = Math.cos(u * 17) * 12 * U * j;
+  const lock = t < t0 ? 0 : clamp(spring(t - t0, { freq: 3.6, damp: 0.8 }));
+  focusBox(x + ox, y + oy, size * (1 + 0.15 * j), { lock, alpha });
+}
+function captions(t) {
   if (NOCAP) return;
-  const parts = []; let k = null, buf = '';
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (ch === '{') { if (buf) parts.push([buf, k]); buf = ''; k = text[i + 1]; i += 2; continue; }
-    if (ch === '}') { parts.push([buf, k]); buf = ''; k = null; continue; }
-    buf += ch;
-  }
-  if (buf) parts.push([buf, k]);
-  ctx.save(); ctx.globalAlpha = alpha;
-  ctx.font = `${weight} ${size * U}px ${font}`; ctx.textBaseline = 'middle';
-  const lines = [[]]; let lw = [0]; const maxW = W - 150 * U;
-  for (const [s, kk] of parts) for (const ch of s) {
-    const w = ctx.measureText(ch).width;
-    if (lw[lw.length - 1] + w > maxW && !'，。？：、'.includes(ch)) { lines.push([]); lw.push(0); }
-    lines[lines.length - 1].push([ch, kk, w]); lw[lw.length - 1] += w;
-  }
-  lines.forEach((ln, li) => {
-    let x = (W - lw[li]) / 2; const yy = y + li * size * U * 1.5;
-    for (const [ch, kk, w] of ln) {
-      ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 14 * U; ctx.shadowOffsetY = 2 * U;
-      ctx.fillStyle = kk === 'a' ? C.amber : C.ivory; ctx.fillText(ch, x, yy);
-      if (kk === 'a') { ctx.shadowColor = 'rgba(232,176,74,0.55)'; ctx.shadowBlur = 16 * U; ctx.shadowOffsetY = 0; ctx.fillText(ch, x, yy); }
-      x += w;
+  for (let i = 0; i < L.length; i++) {
+    const l = L[i], next = L[i + 1], end = next ? next.t0 - 0.05 : T.card;
+    if (t < l.t0 - 0.05 || t > end) continue;
+    const chunks = l.text.match(/(\{a:[^}]*\}|[^，。：？{])+[，。：？]?/g);
+    const len = c => c.replace(/\{a:|\}|[，。：？]/g, '').length;
+    const total = chunks.reduce((a, c) => a + len(c), 0);
+    let acc = l.t0;
+    for (let k = 0; k < chunks.length; k++) {
+      const d = (l.t1 - l.t0) * len(chunks[k]) / total, c0 = acc, c1 = k === chunks.length - 1 ? end : acc + d; acc += d;
+      if (t >= c0 && t < c1) { drawCaption(chunks[k].replace(/[，。]$/, ''), clamp((t - c0 + 0.05) / 0.12)); return; }
     }
+  }
+}
+function drawCaption(text, a) {
+  const parts = []; let k = null, buf = '';
+  for (let i = 0; i < text.length; i++) { const ch = text[i];
+    if (ch === '{') { if (buf) parts.push([buf, k]); buf = ''; k = text[i + 1]; i += 2; continue; }
+    if (ch === '}') { parts.push([buf, k]); buf = ''; k = null; continue; } buf += ch; }
+  if (buf) parts.push([buf, k]);
+  ctx.save(); ctx.globalAlpha = a; ctx.font = `400 ${54 * U}px ${SERIF}`; ctx.textBaseline = 'middle';
+  const w = parts.reduce((s, [p]) => s + ctx.measureText(p).width, 0); let x = (W - w) / 2; const y = H * 0.805;
+  ctx.shadowColor = 'rgba(0,0,0,0.95)'; ctx.shadowBlur = 18 * U;
+  for (const [p, kk] of parts) { ctx.fillStyle = kk ? `rgb(${AMBER_RGB})` : `rgb(${INK})`; ctx.fillText(p, x, y); x += ctx.measureText(p).width; }
+  ctx.restore();
+}
+function smallText(text, x, y, { size = 24, align = 'center', alpha = 0.6, font = SANS, color = INK } = {}) {
+  if (alpha <= 0.01) return;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.font = `400 ${size * U}px ${font}`; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillStyle = `rgb(${color})`;
+  ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 10 * U; ctx.fillText(text, x, y); ctx.restore();
+}
+function star(x, y, r, a = 1) { if (a <= 0.01) return; ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = `rgb(${INK})`; ctx.beginPath();
+  for (let i = 0; i < 8; i++) { const ang = i * Math.PI / 4 - Math.PI / 2, rr = i % 2 ? r * 0.22 : r; ctx.lineTo(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr); } ctx.closePath(); ctx.fill(); ctx.restore(); }
+function vignette() { const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.5)'); ctx.fillStyle = g; ctx.fillRect(-50, -50, W + 100, H + 100); }
+
+// 1 开场微距
+function sHookMacro(t) {
+  const out = seg(t, T.zoomOut, T.zoomOut + 0.25);
+  const push = lerp(1.0, 1.12, ease.inOutSine(seg(t, 0, T.zoomOut))) * lerp(1, 1.5, ease.inCubic(out));
+  const cover = t < T.coverIn ? 0 : t < T.coverOut ? glide(seg(t, T.coverIn, T.coverIn + 0.5)) : 1 - 0.55 * clamp(spring(t - T.coverOut, { freq: 2.2, damp: 0.55 }));
+  const st = drawMacro(ctx, W, H, { push, drop: t - T.drop, cover: cover * 0.9 });
+  vignette();
+  if (out < 0.5) hunt(t, T.macroLock, st.sx, st.sy, 380 * U * push);
+}
+// 2 全教室都看见了：视线连到她胸口，然后断掉
+function sHookRoom(t) {
+  const enter = seg(t, T.zoomOut + 0.25, T.zoomOut + 0.9);
+  const zoom = lerp(1.35, 1.08, glide(enter)) + 0.05 * ease.inOutSine(seg(t, T.coverHand[0], T.stop));
+  const snapK = seg(t, T.snap, T.snap + 0.6), back = ease.inOutCubic(seg(t, T.snap + 0.3, T.snap + 1.6));
+  const look = (1 - back) * ease.outCubic(seg(t, T.sightIn[0] - 0.2, T.sightIn[0] + 0.8));
+  const r = drawRoom(ctx, ROOM, { zoom, cx: ROOM.her.x, cy: ROOM.her.y + 40 * U, phone: back, look, warmRoom: 0.35 * (1 - back),
+    her: { warm: 0.7, cover: ease.inOutCubic(seg(t, ...T.coverHand)) * (1 - back * 0.8) } });
+  const B = Batch(), prog = seg(t, T.sightIn[0], T.sightIn[1]);
+  const beat = HEARTBEATS.reduce((m, bt) => Math.max(m, t >= bt && t < bt + 0.25 ? 1 - (t - bt) / 0.25 : 0), 0);
+  for (const h of r.heads) {
+    const d0 = hash(h.id, 13) * 0.7, p = clamp((prog - d0 * 0.6) / 0.4);
+    if (p <= 0) continue;
+    const keep = KEEP.has(h.id), fall = keep ? 0 : snapK;
+    const x2 = lerp(h.x, r.her.sx, p), y2 = lerp(h.y, r.her.sy, p), len = 1 - fall;
+    const ex = lerp(h.x, x2, len), ey = lerp(h.y, y2, len) + fall * fall * 40 * U;
+    const a = (0.3 + 0.3 * beat) * (1 - fall) * (keep ? (1 - back * 0.3) : 1);
+    const n = 24; for (let i = 0; i < n; i += 2) { const u0 = i / n, u1 = (i + 1) / n; B.seg(lerp(h.x, ex, u0), lerp(h.y, ey, u0), lerp(h.x, ex, u1), lerp(h.y, ey, u1), 0.9 * U, a, keep && t > T.snap ? AMBER_RGB : INK_WARM); }
+  }
+  B.flush(ctx);
+  vignette();
+}
+// 3 实验图版
+function sPlate(t) {
+  const k = seg(t, T.shirtReveal[0] - 0.3, T.shirtReveal[1] + 0.6);
+  const sc = 760 * U, cx = W / 2, cy = H * 0.47 + (1 - glide(seg(t, T.plate, T.plate + 0.8))) * 40 * U;
+  const m = drawShirt(ctx, cx, cy, sc, ease.inOutSine(k), 1);
+  const ta = clamp(seg(t, T.plate, T.plate + 0.5)) * (1 - seg(t, T.intoRoom - 0.4, T.intoRoom));
+  star(W / 2 - 250 * U, H * 0.12, 9 * U, ta * 0.8); star(W / 2 + 250 * U, H * 0.12, 9 * U, ta * 0.8);
+  smallText('康 奈 尔 大 学  ·  2 0 0 0', W / 2, H * 0.12, { size: 34, alpha: 0.85 * ta, font: SERIF });
+  smallText('Gilovich, Medvec & Savitsky', W / 2, H * 0.155, { size: 22, alpha: 0.5 * ta });
+  if (t > T.medal - 0.6) { hunt(t, T.medal, m.mx, m.my, m.mr * 2.5);
+    smallText('实验里印的是歌手 Barry Manilow', m.mx, m.my + m.mr * 1.55, { size: 24, alpha: 0.75 * clamp(seg(t, T.medal + 0.2, T.medal + 0.6)) }); }
+  vignette();
+}
+// 4 数人头
+function sCount(t) {
+  const enter = glide(seg(t, T.intoRoom, T.intoRoom + 1.2));
+  const r = drawRoom(ctx, ROOM, { zoom: lerp(1.25, 1.0, enter), cx: ROOM.her.x, cy: lerp(ROOM.her.y, H / 2, enter), phone: 1, her: { warm: 0.45, mark: 'medallion', cold: true } });
+  const byId = new Map(r.heads.map(h => [h.id, h]));
+  CROWD.forEach((p, i) => {
+    const h = byId.get(p.id); if (!h) return;
+    const appear = clamp(seg(t, T.boxesIn + i * 0.06, T.boxesIn + i * 0.06 + 0.3));
+    const locked = i < 8 && t >= T.guess + i * 0.11;
+    const tr = T.real + (i - 4) * 0.22, rel = i >= 4 && i < 8 && t >= tr ? seg(t, tr, tr + 0.35) : 0;
+    const size = h.r * 2.6;
+    if (!locked) focusBox(h.x, h.y, size, { lock: 0, alpha: appear * 0.45 * (1 - seg(t, T.guess + 1.2, T.guess + 1.6)), dashed: true });
+    else focusBox(h.x, h.y, size, { lock: 1 - rel, alpha: 1 - rel });
   });
-  ctx.restore();
-}
-function sourceTag(text, alpha = 1) {
-  ctx.save(); ctx.globalAlpha = 0.55 * alpha; ctx.font = `400 ${22 * U}px ${SANS}`; ctx.fillStyle = C.ivory; ctx.textAlign = 'right';
-  ctx.fillText(text, W - 56 * U, H * 0.905); ctx.restore();
-}
-
-// ── 质感：浮尘、暗角 ───────────────────────────────────────
-const DUST = Array.from({ length: 46 }, (_, i) => ({ x: hash(i, 21), y: hash(i, 22), r: 1 + hash(i, 23) * 1.4, o: 0.05 + hash(i, 24) * 0.1, vx: (hash(i, 25) - 0.5) * 10, vy: -3 - hash(i, 26) * 7 }));
-function dust(t, gain = 1) {
-  ctx.save(); ctx.fillStyle = C.ivory;
-  for (const d of DUST) {
-    const x = ((d.x * W + d.vx * t * U) % W + W) % W, y = ((d.y * H + d.vy * t * U) % H + H) % H;
-    ctx.globalAlpha = d.o * gain; ctx.beginPath(); ctx.arc(x, y, d.r * U, 0, Math.PI * 2); ctx.fill();
+  const bk = glide(seg(t, T.bars, T.bars + 0.6)), bx = W * 0.58, by = H * 0.30;
+  if (bk > 0) {
+    ctx.save(); ctx.fillStyle = `rgba(10,10,11,${0.85 * bk})`; ctx.fillRect(bx - 50 * U, by - 300 * U, 420 * U, 400 * U); ctx.restore();
+    hatchBar(ctx, bx, by, 110 * U, 260 * U, bk); hatchBar(ctx, bx + 200 * U, by, 110 * U, 130 * U, bk, AMBER_RGB);
+    smallText('他猜', bx + 55 * U, by + 34 * U, { size: 26, alpha: 0.85 * bk }); smallText('约一半', bx + 55 * U, by + 68 * U, { size: 24, alpha: 0.7 * bk });
+    smallText('实际', bx + 255 * U, by + 34 * U, { size: 26, alpha: 0.85 * bk, color: AMBER_RGB }); smallText('约四分之一', bx + 255 * U, by + 68 * U, { size: 24, alpha: 0.7 * bk, color: AMBER_RGB });
   }
-  ctx.restore();
+  if (t > T.boxesIn) smallText('Gilovich, Medvec & Savitsky, 2000', W - 50 * U, H * 0.895, { size: 20, align: 'right', alpha: 0.45 });
+  vignette();
 }
-function vignette(k = 0.45) {
-  const g = ctx.createRadialGradient(W / 2, H * 0.5, Math.min(W, H) * 0.35, W / 2, H * 0.5, Math.max(W, H) * 0.62);
-  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${k})`);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+// 5 聚光灯效应
+function sName(t) {
+  const dk = ease.inOutSine(seg(t, T.dark, T.dark + 1.6)), cone = ease.outCubic(seg(t, T.title - 0.4, T.title + 0.5));
+  const sway = Math.sin((t - T.chase[0]) * 1.3) * 0.06 * seg(t, T.chase[0], T.chase[0] + 1);
+  drawRoom(ctx, ROOM, { zoom: 1.08 + 0.06 * seg(t, T.dark, T.whyMacro), cx: ROOM.her.x, cy: ROOM.her.y + 20 * U, phone: 1 - dk * 0.92, amb: 0.06 * (1 - dk), cone, coneW: 1 + sway, her: { warm: 0.45 + 0.6 * cone } });
+  ctx.fillStyle = `rgba(10,10,11,${0.2 * dk})`; ctx.fillRect(-50, -50, W + 100, H + 100);
+  vignette();
 }
-function warmPool(x, y, r, a = 1) {
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, `rgba(51,38,26,${a})`); g.addColorStop(0.5, `rgba(51,38,26,${a})`); g.addColorStop(0.8, `rgba(51,38,26,${0.4 * a})`); g.addColorStop(1, 'rgba(51,38,26,0)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+// 6 为什么：轮廓扩大，再收回一点
+function sWhy(t) {
+  const grow = ease.inOutCubic(seg(t, T.expand[0] + 0.3, T.expand[1])), back = t > T.shrink ? clamp(spring(t - T.shrink, { freq: 2.0, damp: 0.7 })) : 0;
+  const e = 1 + 3.2 * grow - 0.8 * back;
+  const st = drawMacro(ctx, W, H, { push: lerp(1.0, 1.06, seg(t, T.whyMacro, T.askRoom)), expand: e });
+  vignette();
+  if (t < T.expand[0] + 0.6) hunt(t, T.whyLock, st.sx, st.sy, 380 * U, 1 - seg(t, T.expand[0], T.expand[0] + 0.6));
+  const lab = seg(t, T.shrink + 0.6, T.shrink + 1.0);
+  if (lab > 0) { smallText('真正的大小', st.sx, st.sy + 205 * U, { size: 26, alpha: 0.85 * lab, color: AMBER_RGB }); smallText('你以为的大小', st.sx, st.sy - 165 * U * e - 30 * U, { size: 26, alpha: 0.75 * lab, color: INK_WARM }); }
 }
-
-// ── 微距：白 T 恤、咖啡渍、开衫的毛边 ─────────────────────────
-const off = document.createElement('canvas'); off.width = Math.round(W); off.height = Math.round(H);
-const octx = off.getContext('2d');
-const STAIN = Array.from({ length: 180 }, (_, i) => { const a = i / 180 * Math.PI * 2; return [a, 1 + (noise1(i * 0.08, 4) - 0.5) * 0.38 + (noise1(i * 0.5, 9) - 0.5) * 0.12 + (noise1(i * 2.3, 2) - 0.5) * 0.05]; });
-function fabric(c, t) {
-  // 布：暖白，左上来光
-  const g = c.createLinearGradient(0, 0, W, H);
-  g.addColorStop(0, '#D8D0C2'); g.addColorStop(1, '#8F887C');
-  c.fillStyle = g; c.fillRect(0, 0, W, H);
-  // 咖啡渍
-  const sx = W * 0.5, sy = H * 0.47, R = 150 * U;
-  c.save(); c.beginPath();
-  STAIN.forEach(([a, k], i) => { const x = sx + Math.cos(a) * R * k, y = sy + Math.sin(a) * R * k * 1.12; i ? c.lineTo(x, y) : c.moveTo(x, y); });
-  c.closePath();
-  const sg = c.createRadialGradient(sx - 20 * U, sy - 10 * U, 0, sx, sy, R * 1.3);
-  sg.addColorStop(0, 'rgba(160,112,64,0.18)'); sg.addColorStop(0.55, 'rgba(160,112,64,0.30)'); sg.addColorStop(0.85, 'rgba(150,100,55,0.42)'); sg.addColorStop(1, 'rgba(120,78,40,0.55)');
-  c.fillStyle = sg; c.fill();
-  c.strokeStyle = 'rgba(104,64,30,0.6)'; c.lineWidth = 2.2 * U; c.shadowColor = 'rgba(104,64,30,0.6)'; c.shadowBlur = 6 * U; c.stroke();
-  c.restore();
-  // 针织纹：一列列小「V」
-  c.save(); c.strokeStyle = 'rgba(40,32,24,0.26)'; c.lineWidth = 1.3 * U;
-  const dx = 12 * U, dy = 13 * U;
-  for (let y = -dy; y < H + dy; y += dy) for (let x = -dx, j = 0; x < W + dx; x += dx, j++) {
-    const o = (Math.floor(y / dy) % 2) * dx * 0.5;
-    c.beginPath(); c.moveTo(x + o - dx * 0.35, y - dy * 0.35); c.lineTo(x + o, y + dy * 0.3); c.lineTo(x + o + dx * 0.35, y - dy * 0.35); c.stroke();
+// 7 问你
+function scatterSegs(B, pts, k, sc, s) {
+  for (let i = 0; i < pts.length - 2; i += 2) { const dx = (hash(i, 77) - 0.5) * 120 * s * sc, dy = (hash(i, 78) - 0.3) * 90 * s * sc + sc * sc * 60 * s;
+    B.seg(pts[i] + dx, pts[i + 1] + dy, pts[i + 2] + dx * 1.1, pts[i + 3] + dy * 1.1, 1.4 * U, k * (1 - sc), INK_WARM); }
+}
+function glyphBubble(B, x, y, s, k, sc) {
+  const w = 70 * s, h = 46 * s, path = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w * 0.1, h / 2], [-w * 0.3, h / 2 + 18 * s], [-w * 0.25, h / 2], [-w / 2, h / 2], [-w / 2, -h / 2]], pts = [];
+  for (let i = 0; i < path.length - 1; i++) for (let j = 0; j < 8; j++) { const u = j / 8; pts.push(x + lerp(path[i][0], path[i + 1][0], u), y + lerp(path[i][1], path[i + 1][1], u)); }
+  scatterSegs(B, pts, k, sc, s);
+  scatterSegs(B, [x - 14 * s, y - 10 * s, x + 14 * s, y + 10 * s], k, sc, s); scatterSegs(B, [x + 14 * s, y - 10 * s, x - 14 * s, y + 10 * s], k, sc, s);
+}
+function glyphShirt(B, x, y, s, k, sc) {
+  const P = [[-0.42, 0.5], [-0.15, 0.56], [0, 0.48], [0.15, 0.56], [0.42, 0.5], [0.72, 0.2], [0.52, 0.02], [0.4, 0.16], [0.4, -0.6], [-0.4, -0.6], [-0.4, 0.16], [-0.52, 0.02], [-0.72, 0.2], [-0.42, 0.5]], pts = [];
+  for (let i = 0; i < P.length - 1; i++) for (let j = 0; j < 6; j++) { const u = j / 6; pts.push(x + lerp(P[i][0], P[i + 1][0], u) * 70 * s, y + lerp(P[i][1], P[i + 1][1], u) * 70 * s); }
+  scatterSegs(B, pts, k, sc, s);
+}
+function sAsk(t) {
+  const push = ease.inOutSine(seg(t, T.sharp, T.sig[0]));
+  const r = drawRoom(ctx, ROOM, { zoom: 1.0 + 0.12 * push, phone: 1 - 0.55 * push, her: { warm: 0.35 } });
+  const byId = new Map(r.heads.map(h => [h.id, h])), B = Batch();
+  const g1 = byId.get(CROWD[3].id), g2 = byId.get(CROWD[9].id), sc = ease.inCubic(seg(t, T.forget, T.forget + 1.4));
+  if (g1) glyphBubble(B, g1.x, g1.y - g1.r * 3.2, Math.max(1, g1.r / 25), clamp(seg(t, T.glyph1, T.glyph1 + 0.4)), sc);
+  if (g2) glyphShirt(B, g2.x, g2.y - g2.r * 3.4, Math.max(1, g2.r / 25), clamp(seg(t, T.glyph2, T.glyph2 + 0.4)), sc);
+  B.flush(ctx);
+  ctx.fillStyle = `rgba(10,10,11,${0.35 * push})`; ctx.fillRect(-50, -50, W + 100, H + 100);
+  vignette();
+}
+// 8 记忆点
+function sSig(t) {
+  const k = ease.inOutSine(seg(t, T.sig[0], T.sig[1] + 0.6));
+  const hair = ease.inOutCubic(seg(t, T.boy + 0.3, T.boy + 1.4)) - 0.25 * ease.inOutCubic(seg(t, T.boy + 1.8, T.boy + 2.3)) + 0.25 * ease.inOutCubic(seg(t, T.boy + 2.6, T.boy + 3.1));
+  const blush = ease.inOutSine(seg(t, T.girl, T.girl + 0.8));
+  const r = drawRoom(ctx, ROOM, { zoom: lerp(1.35, 1.0, k), cx: lerp(ROOM.her.x, W / 2, k), cy: lerp(ROOM.her.y, H / 2, k), phone: 1, her: { warm: 0.35 },
+    special: { [BOY.id]: { hair }, [GIRL.id]: { blush } } });
+  const byId = new Map(r.heads.map(h => [h.id, h])), off = 1 - seg(t, T.clear, T.clear + 0.4);
+  const bh = byId.get(BOY.id), gh = byId.get(GIRL.id);
+  if (bh && t > T.boy - 0.1 && t < T.girl + 0.2) hunt(t, T.boy + 0.5, bh.x, bh.y - bh.r * 0.3, bh.r * 3, off);
+  if (gh && t > T.girl - 0.1) hunt(t, T.girl + 0.4, gh.x, gh.y, gh.r * 2.8, off);
+  vignette();
+}
+// 9 结尾
+function sEnd(t) {
+  const up = ease.inOutCubic(seg(t, ...T.lift)), dim = ease.inOutSine(seg(t, T.last, T.last + 2.2)), card = seg(t, T.card, T.card + 0.8);
+  const r = drawRoom(ctx, ROOM, { zoom: 1.0 + 0.1 * dim, cx: ROOM.her.x, cy: lerp(H / 2, ROOM.her.y, dim), phone: 1 - dim * 0.9, amb: 0.04 * (1 - dim), her: { warm: 0.4 + 0.3 * up, headUp: up } });
+  if (t > T.scan[0] && t < T.scan[1] + 0.3) {
+    const u = seg(t, T.scan[0], T.scan[1]), list = r.heads.filter(h => h.row >= 4).sort((a, b) => a.x - b.x);
+    const h = list[Math.min(list.length - 1, Math.floor(u * list.length))];
+    if (h) focusBox(h.x, h.y, h.r * 2.6, { lock: 0, alpha: 0.85 * (1 - seg(t, T.scan[1], T.scan[1] + 0.3)), dashed: true });
   }
-  c.restore();
-  // 开衫：右上角一块深灰，边上是毛边
-  c.save(); c.beginPath(); c.moveTo(W * 0.42, -10); c.bezierCurveTo(W * 0.62, H * 0.06, W * 0.86, H * 0.14, W + 10, H * 0.2); c.lineTo(W + 10, -10); c.closePath();
-  c.fillStyle = '#2B2A2C'; c.fill();
-  c.strokeStyle = 'rgba(242,237,228,0.14)'; c.lineWidth = 1 * U;
-  for (let i = 0; i < 420; i++) {
-    const k = i / 420, x = lerp(W * 0.42, W, k), y = H * (0.0 + 0.2 * Math.pow(k, 1.25)) + (hash(i, 41) - 0.3) * 18 * U;
-    const a = hash(i, 42) * Math.PI * 2, l = (4 + hash(i, 43) * 14) * U;
-    c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * l * 0.6, y + Math.sin(a) * l, x + Math.cos(a + 0.6) * l, y + Math.sin(a + 0.6) * l); c.stroke();
+  const z = seg(t, T.zero, T.zero + 0.3) * (1 - dim);
+  smallText('看你的', W - 120 * U, H * 0.135, { size: 24, alpha: 0.6 * z }); smallText('0', W - 120 * U, H * 0.135 + 60 * U, { size: 72, alpha: 0.95 * z, font: SERIF, color: AMBER_RGB });
+  ctx.fillStyle = `rgba(10,10,11,${Math.min(0.92, 0.55 * dim + 0.45 * card)})`; ctx.fillRect(-50, -50, W + 100, H + 100);
+  if (r.her && dim > 0) { const rr = lerp(160, 7, ease.inOutCubic(seg(t, T.last + 0.6, T.last + 2.6))) * U;
+    ctx.save(); ctx.strokeStyle = `rgba(${AMBER_RGB},${0.9 * dim * (1 - card)})`; ctx.lineWidth = 1.6 * U; ctx.beginPath(); ctx.ellipse(r.her.sx, r.her.sy, rr, rr, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = `rgba(${AMBER_RGB},${dim * (1 - card)})`; ctx.beginPath(); ctx.arc(r.her.sx, r.her.sy, 5 * U, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+  if (card > 0) {
+    smallText('参考文献', W / 2, H * 0.40, { size: 22, alpha: 0.55 * card });
+    ['Gilovich, T., Medvec, V. H., & Savitsky, K. (2000).', 'The spotlight effect in social judgment.', 'Journal of Personality and Social Psychology, 78(2), 211–222.'].forEach((s, i) => smallText(s, W / 2, H * 0.43 + i * 34 * U, { size: 22, alpha: 0.6 * card }));
+    smallText('内容为心理学科普，不构成医疗建议', W / 2, H * 0.55, { size: 22, alpha: 0.5 * card });
   }
-  c.restore();
-  return { sx, sy, R };
-}
-function macro(t) {
-  octx.setTransform(1, 0, 0, 1, 0, 0);
-  const st = fabric(octx, t);
-  // 景深：先画整张虚的，再把中间清楚的一块叠上去
-  ctx.save(); ctx.filter = `blur(${7 * U}px)`; ctx.drawImage(off, 0, 0, W, H); ctx.restore();
-  octx.save(); octx.globalCompositeOperation = 'destination-in';
-  const m = octx.createRadialGradient(st.sx, st.sy, 0, st.sx, st.sy, 520 * U);
-  m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(0.55, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)');
-  octx.fillStyle = m; octx.fillRect(0, 0, W, H); octx.restore();
-  ctx.drawImage(off, 0, 0, W, H);
-  // 暖色的光、暗角
-  ctx.save(); ctx.globalCompositeOperation = 'multiply';
-  const lg = ctx.createRadialGradient(W * 0.35, H * 0.3, 0, W * 0.5, H * 0.5, H * 0.75);
-  lg.addColorStop(0, 'rgb(255,236,205)'); lg.addColorStop(1, 'rgb(70,58,46)');
-  ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H); ctx.restore();
-  return st;
 }
 
-// ── 每个场景 ───────────────────────────────────────────────
-function sceneMacro(t) {
-  const zoom = lerp(1.15, 1.0, glide(seg(t, 3.2, 3.8)));
-  const [sx, sy] = shake(t, [0, 3.2], 9 * U, 0.22);
-  ctx.save(); ctx.translate(W / 2 + sx, H / 2 + sy); ctx.scale(zoom, zoom); ctx.translate(-W / 2, -H / 2);
-  const st = macro(t);
-  ctx.restore();
-  vignette(0.55);
-  const lock = spring(t - 2.4, { freq: 3.6, damp: 0.8 });
-  focusBox(W / 2 + (st.sx - W / 2) * zoom, H / 2 + (st.sy - H / 2) * zoom, 380 * U * zoom, { lock: clamp(lock) });
-  dust(t, 0.8);
-  caption('衣服上沾了块咖啡渍，你觉得{a:全教室}都看见了。');
-}
-function room(t, { phone = 1, people = 1, herWarm = 0.4, zoom = 1, cx = W / 2, cy = H / 2 } = {}) {
-  ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-cx, -cy);
-  warmPool(W / 2, H * 0.5, H * 0.5, 0.28 * people);
-  drawDesks(0.07 * people);
-  const her = PEOPLE.filter(p => p.r <= 5).length;
-  for (const p of PEOPLE) if (p.r <= 6) drawPerson(p, { light: phone, line: 0.16 * people, dark: 1 });
-  const h = drawHer({ warm: herWarm });
-  for (const p of PEOPLE) if (p.r > 6) drawPerson(p, { light: phone, line: 0.16 * people, dark: 1 });
-  ctx.restore();
-  return h;
-}
-function sceneSpot(t) {
-  ctx.save();
-  room(t, { phone: 0, people: 0.25, herWarm: 1 });
-  ctx.restore();
-  // 屋子压暗，只剩她
-  ctx.fillStyle = 'rgba(10,10,11,0.72)'; ctx.fillRect(0, 0, W, H);
-  // 从上往下的一束光
-  const x = HER.x, top = -40 * U, bot = HER.y + 300 * U;
-  const g = ctx.createLinearGradient(0, top, 0, bot);
-  g.addColorStop(0, 'rgba(232,176,74,0.20)'); g.addColorStop(1, 'rgba(232,176,74,0.06)');
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.filter = `blur(${10 * U}px)`;
-  ctx.beginPath(); ctx.moveTo(x - 50 * U, top); ctx.lineTo(x + 50 * U, top); ctx.lineTo(x + 240 * U, bot); ctx.lineTo(x - 240 * U, bot); ctx.closePath();
-  ctx.fillStyle = g; ctx.fill(); ctx.restore();
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  const pg = ctx.createRadialGradient(x, bot - 10 * U, 0, x, bot - 10 * U, 260 * U);
-  pg.addColorStop(0, 'rgba(232,176,74,0.22)'); pg.addColorStop(1, 'rgba(232,176,74,0)');
-  ctx.fillStyle = pg; ctx.beginPath(); ctx.ellipse(x, bot - 10 * U, 260 * U, 50 * U, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  drawHer({ warm: 1, line: 0.7 });
-  vignette(0.6); dust(t, 1.2);
-  caption('这个感觉有名字，叫', { y: H * 0.79, size: 44, alpha: 0.85 });
-  caption('{a:聚光灯}效应', { y: H * 0.845, size: 96, weight: 700 });
-}
-function sceneCount(t) {
-  room(t, { phone: 1, people: 1, herWarm: 0.25 });
-  vignette(0.5);
-  // 他猜：12 个框锁上；实际：剩 6 个
-  const guess = seg(t, 28.1, 29.6), real = seg(t, 30.4, 33.2);
-  FRONT.forEach((p, i) => {
-    const s = p.s * U, x = p.x + p.tilt * 20 * s, y = p.y - 6 * s, size = 92 * s * 1.1;
-    const on = seg(guess * 12, i, i + 0.6);
-    const off2 = i >= 6 ? seg(real * 6, i - 6, i - 6 + 0.7) : 0;
-    if (t < 28.1) focusBox(x, y, size, { lock: 0, alpha: 0.5, dashed: true });
-    else focusBox(x, y, size, { lock: on * (1 - off2), alpha: 1 - off2 * 0.85, dashed: off2 > 0.5 });
-  });
-  dust(t, 0.7);
-  if (t < 30.2) caption('他猜，差不多{a:一半}。');
-  else caption('真正记得的，差不多只有他猜的{a:一半}。');
-  sourceTag('Gilovich, Medvec & Savitsky, 2000');
-}
-const ENGRAVE = new URLSearchParams(location.search).get('style') !== 'old';
-const EROOM = buildRoom(W, H);
-function sceneSig(t) {
-  if (ENGRAVE) { const k = ease.inOutSine(seg(t, 39, 43)); drawRoom(ctx, W, H, EROOM, { zoom: lerp(1.3, 1.0, k), cx: lerp(EROOM.her.x, W / 2, k), cy: lerp(EROOM.her.y, H / 2, k) }); caption('而且屋里每个人，都站在{a:自己的那盏灯}下面。'); return; }
-  const k = ease.inOutSine(seg(t, 39, 43));
-  const zoom = lerp(1.3, 1.0, k);
-  room(t, { phone: 1, people: 1, herWarm: 0.25, zoom, cx: lerp(HER.x, W / 2, k), cy: lerp(HER.y + 40 * U, H / 2, k) });
-  vignette(0.5); dust(t, 0.6);
-  caption('而且屋里每个人，都站在{a:自己的那盏灯}下面。');
-}
-function sceneEnd(t) {
-  room(t, { phone: 1, people: 1, herWarm: 0.25 });
-  vignette(0.5);
-  caption('你上一次觉得所有人都在看你，是因为什么？');
-}
-
+const SCENES = { hookMacro: sHookMacro, hookRoom: sHookRoom, plate: sPlate, count: sCount, name: sName, why: sWhy, ask: sAsk, sig: sSig, end: sEnd };
+const BIG = [T.snap, T.bars];
+const SMALL = HEARTBEATS.filter(b => b < T.stop);
 window.DUR = DUR;
 window.render = t => {
   ctx.save();
-  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
-  const id = (SHOTS.find(s => t >= s.t0 && t < s.t1) || SHOTS[SHOTS.length - 1]).id;
-  ({ macro: sceneMacro, spot: sceneSpot, room: sceneCount, sig: sceneSig, end: sceneEnd })[id](t);
+  ctx.fillStyle = '#0A0A0B'; ctx.fillRect(0, 0, W, H);
+  const [hx, hy] = shake(t, SMALL, 7 * U, 0.2, 3);
+  const [bx, by] = shake(t, BIG, 16 * U, 0.28, 5);
+  ctx.translate(hx + bx, hy + by);
+  const sh = SHOTS.find(s => t >= s.t0 && t < s.t1) || SHOTS[SHOTS.length - 1];
+  SCENES[sh.id](t);
   ctx.restore();
+  captions(t);
 };
 
-await loadFonts([`400 52px ${SERIF}`, `700 96px ${SERIF}`, `400 22px ${SANS}`]);
+await loadFonts([`400 54px ${SERIF}`, `400 24px ${SANS}`]);
 window.render(0);
 window.READY = true;
 </script>
