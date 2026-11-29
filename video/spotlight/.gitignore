@@ -1,0 +1,5 @@
+# 可以重新生成的中间文件：配音拼接、配乐、混音（scripts/tts.mjs、scripts/sfx.py）和逐帧检查图
+audio/*.wav
+out/seg_*.mp4
+qa/stills/t_*.png
+qa/check/
