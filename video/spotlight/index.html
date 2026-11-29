@@ -18,6 +18,7 @@
 // 聚光灯效应 · 风格帧阶段。系列视觉沿用第 1 期：暖黑底、暖色聚光、象牙白细线人物、琥珀强调、浮尘、颗粒。
 // 本期新增：琥珀色对焦框（找焦、锁定）、每个人自己的冷白手机光。
 import { DUR, SHOTS } from './timeline.js';
+import { buildRoom, drawRoom } from './engrave.js';
 import { seg, lerp, clamp, ease, glide, spring, shake, hash, noise1, stageSize, setupCanvas, loadFonts } from './motion.js';
 
 const { W, H } = stageSize();
@@ -306,7 +307,10 @@ function sceneCount(t) {
   else caption('真正记得的，差不多只有他猜的{a:一半}。');
   sourceTag('Gilovich, Medvec & Savitsky, 2000');
 }
+const ENGRAVE = new URLSearchParams(location.search).get('style') !== 'old';
+const EROOM = buildRoom(W, H);
 function sceneSig(t) {
+  if (ENGRAVE) { const k = ease.inOutSine(seg(t, 39, 43)); drawRoom(ctx, W, H, EROOM, { zoom: lerp(1.3, 1.0, k), cx: lerp(EROOM.her.x, W / 2, k), cy: lerp(EROOM.her.y, H / 2, k) }); caption('而且屋里每个人，都站在{a:自己的那盏灯}下面。'); return; }
   const k = ease.inOutSine(seg(t, 39, 43));
   const zoom = lerp(1.3, 1.0, k);
   room(t, { phone: 1, people: 1, herWarm: 0.25, zoom, cx: lerp(HER.x, W / 2, k), cy: lerp(HER.y + 40 * U, H / 2, k) });
