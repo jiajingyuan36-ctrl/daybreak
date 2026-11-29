@@ -5,8 +5,6 @@
 <title>发完消息</title>
 <style>
   @font-face { font-family: "Sans"; src: url(fonts/SourceHanSansCN.woff2) format("woff2"); }
-  @font-face { font-family: "Serif1"; src: url(fonts/serif-sc-core.woff2) format("woff2"); }
-  @font-face { font-family: "Serif2"; src: url(fonts/serif-sc-extra.woff2) format("woff2"); }
   html, body { margin: 0; background: #EFEDE8; overflow: hidden; }
   canvas { display: block; }
 </style>
@@ -15,169 +13,394 @@
 <canvas id="c"></canvas>
 <script type="module" src="./preview.js"></script>
 <script type="module">
-// 风格帧阶段：三个方向（?dir=a|b|c）画同一时刻：开头第 1 秒「手机翻过来」。
-// A 极简界面（minimal-ui）  B 孔版印刷（risograph-print）  C 杂志拼贴（editorial-collage）
-import { DUR } from './timeline.js';
-import { hash, noise1, clamp, lerp, stageSize, setupCanvas, loadFonts } from './motion.js';
+// 消息发出去以后，为什么忍不住反复看手机 · 成片（风格 A：极简界面，夸张版）。分镜见 content-kit/ep-uncertainty/分镜.md
+// 画面只由 t 决定。时间全部来自 timeline.js（由配音真实时间推出）。
+import { DUR, L, T, FLIPS, SHAKES, BIG } from './timeline.js';
+import { seg, lerp, clamp, ease, glide, snap, spring, springTo, tween, pulse, shake, hash, noise1, mix, stageSize, setupCanvas, loadFonts } from './motion.js';
 
 const { W, H } = stageSize();
 const ctx = setupCanvas(document.getElementById('c'), W, H);
 const U = W / 1080;
-const DIR = new URLSearchParams(location.search).get('dir') || 'a';
-const SANS = '"Sans",sans-serif', SERIF = '"Serif1","Serif2","Sans",serif';
+const SANS = '"Sans",sans-serif';
+const C = { bg: '#EFEDE8', card: '#FFFFFF', ink: '#121212', grey: '#8A8780', line: '#E2DFD8', soft: '#F4F3F0', acc: '#FF5B1F' };
 
-function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
-function text(s, x, y, { size = 60, weight = 700, color = '#111', align = 'left', font = SANS, alpha = 1 } = {}) {
-  ctx.save(); ctx.globalAlpha = alpha; ctx.font = `${weight} ${size * U}px ${font}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'alphabetic'; ctx.fillText(s, x, y); ctx.restore();
-}
-function caption(s, { color = '#111', bg = null, y = H * 0.905 } = {}) {
-  ctx.save(); ctx.font = `500 ${50 * U}px ${SANS}`; const w = ctx.measureText(s).width;
-  if (bg) { ctx.fillStyle = bg; rr((W - w) / 2 - 24 * U, y - 46 * U, w + 48 * U, 70 * U, 10 * U); ctx.fill(); }
-  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.fillText(s, W / 2, y); ctx.restore();
-}
-
-// ── A 极简界面：暖灰舞台，一部手机，聊天界面，左对齐大标题 ─────────────
-function dirA(t) {
-  const C = { bg: '#EFEDE8', card: '#FFFFFF', ink: '#121212', grey: '#8A8780', acc: '#FF5B1F', bubbleMe: '#121212' };
-  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
-  // 标题：左对齐、两行、关键词强调色
-  text('发完消息，', 84 * U, 300 * U, { size: 92 });
-  ctx.save(); ctx.font = `700 ${92 * U}px ${SANS}`; const w1 = ctx.measureText('你看了').width; ctx.restore();
-  text('你看了', 84 * U, 420 * U, { size: 92 }); text('几次', 84 * U + w1, 420 * U, { size: 92, color: C.acc });
-  ctx.save(); ctx.font = `700 ${92 * U}px ${SANS}`; const w2 = ctx.measureText('你看了几次').width; ctx.restore();
-  text('手机？', 84 * U + w2, 420 * U, { size: 92 });
-  text('EP.02 · 人为什么会这样', 86 * U, 196 * U, { size: 26, weight: 500, color: C.grey });
-  // 手机：刚翻过来，微微倾斜，浮起的投影
-  const px = W * 0.5, py = H * 0.585, pw = 520 * U, ph = 960 * U, rot = -0.05;
-  ctx.save(); ctx.translate(px, py); ctx.rotate(rot);
-  ctx.shadowColor = 'rgba(0,0,0,0.16)'; ctx.shadowBlur = 70 * U; ctx.shadowOffsetY = 30 * U;
-  ctx.fillStyle = '#1A1A1A'; rr(-pw / 2, -ph / 2, pw, ph, 70 * U); ctx.fill(); ctx.shadowColor = 'transparent';
-  ctx.fillStyle = C.card; rr(-pw / 2 + 14 * U, -ph / 2 + 14 * U, pw - 28 * U, ph - 28 * U, 58 * U); ctx.fill();
-  // 顶部：对方名字、灰色的在线点
-  const sx = -pw / 2 + 14 * U, sy = -ph / 2 + 14 * U, sw = pw - 28 * U;
-  ctx.fillStyle = '#F4F3F0'; rr(sx, sy, sw, 150 * U, [58 * U, 58 * U, 0, 0]); ctx.fill();
-  ctx.fillStyle = '#D9D6CF'; ctx.beginPath(); ctx.arc(sx + 70 * U, sy + 95 * U, 26 * U, 0, Math.PI * 2); ctx.fill();
-  text('他', sx + 112 * U, sy + 106 * U, { size: 32, weight: 700 });
-  text('3 小时前在线', sx + 112 * U, sy + 140 * U, { size: 20, weight: 400, color: C.grey });
-  // 我发的消息（右）+ 已送达
-  const bx = sx + sw - 40 * U, by = sy + 420 * U;
-  ctx.font = `500 ${30 * U}px ${SANS}`; const m1 = '今晚有空吗？想跟你说件事', mw = ctx.measureText(m1).width;
-  ctx.fillStyle = C.bubbleMe; rr(bx - mw - 48 * U, by - 54 * U, mw + 48 * U, 78 * U, 30 * U); ctx.fill();
-  text(m1, bx - 24 * U, by - 4 * U, { size: 30, weight: 500, color: '#FFFFFF', align: 'right' });
-  text('已送达 · 22:14', bx, by + 56 * U, { size: 20, weight: 400, color: C.grey, align: 'right' });
-  // 底部：空的输入框，光标在闪
-  ctx.fillStyle = '#F4F3F0'; rr(sx + 30 * U, sy + ph - 28 * U - 140 * U, sw - 60 * U, 80 * U, 40 * U); ctx.fill();
-  ctx.fillStyle = C.acc; ctx.fillRect(sx + 66 * U, sy + ph - 28 * U - 122 * U, 3 * U, 44 * U);
-  ctx.restore();
-  // 通知 toast：从顶部滑下来，却不是他
-  ctx.save(); ctx.translate(W / 2, H * 0.50); ctx.rotate(rot * 0.5);
-  ctx.shadowColor = 'rgba(0,0,0,0.12)'; ctx.shadowBlur = 40 * U; ctx.shadowOffsetY = 14 * U;
-  ctx.fillStyle = 'rgba(255,255,255,0.97)'; rr(-300 * U, -62 * U, 600 * U, 124 * U, 30 * U); ctx.fill(); ctx.shadowColor = 'transparent';
-  ctx.fillStyle = '#E9E6DF'; rr(-270 * U, -34 * U, 68 * U, 68 * U, 16 * U); ctx.fill();
-  text('外卖', -182 * U, -6 * U, { size: 26, weight: 700 }); text('您的订单已送达，请及时取餐', -182 * U, 32 * U, { size: 22, weight: 400, color: C.grey });
-  ctx.restore();
-  // 震动的弧线（只两道，强调色）
-  ctx.save(); ctx.strokeStyle = C.acc; ctx.lineWidth = 5 * U; ctx.lineCap = 'round';
-  for (const s of [-1, 1]) for (let k = 0; k < 2; k++) { ctx.beginPath(); ctx.arc(px + s * (pw / 2 + 30 * U), py - 260 * U, (30 + k * 28) * U, s > 0 ? -0.6 : Math.PI - 0.6, s > 0 ? 0.6 : Math.PI + 0.6); ctx.stroke(); }
-  ctx.restore();
-  caption('不是他。', { color: '#FFFFFF', bg: '#121212' });
+// ── 舞台：暖色纸面 + 窗户斜照进来的百叶窗光影 + 期号大字 ─────────────
+const TEX = (() => { const o = document.createElement('canvas'); o.width = Math.round(W); o.height = Math.round(H); const c = o.getContext('2d');
+  const g = c.createRadialGradient(W * 0.25, H * 0.1, 0, W * 0.5, H * 0.5, H * 0.9); g.addColorStop(0, '#F4F0E8'); g.addColorStop(1, '#DED8CD'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 26000; i++) { const x = hash(i, 1) * W, y = hash(i, 2) * H, a = hash(i, 3); c.fillStyle = a > 0.5 ? `rgba(255,255,255,${0.05 + a * 0.08})` : `rgba(90,70,45,${0.03 + a * 0.06})`; c.fillRect(x, y, (1 + hash(i, 4) * 1.5) * U, (1 + hash(i, 5) * 1.5) * U); }
+  for (let i = 0; i < 900; i++) { const x = hash(i, 6) * W, y = hash(i, 7) * H, l = (8 + hash(i, 8) * 30) * U, a = hash(i, 9) * Math.PI; c.strokeStyle = `rgba(120,95,60,${0.05 + hash(i, 10) * 0.05})`; c.lineWidth = 0.8 * U; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); }
+  return o; })();
+const BLINDS = (() => { const o = document.createElement('canvas'); o.width = Math.round(W * 1.6); o.height = Math.round(H * 1.6); const c = o.getContext('2d');
+  c.filter = `blur(${26 * U}px)`; c.translate(o.width / 2, o.height / 2); c.rotate(-0.42); c.fillStyle = 'rgba(70,45,20,1)';
+  for (let i = -14; i < 14; i++) c.fillRect(-o.width, i * 120 * U, o.width * 2, 48 * U);
+  c.fillRect(-40 * U, -o.height, 70 * U, o.height * 2); return o; })();
+function stage(t) {
+  ctx.drawImage(TEX, 0, 0, W, H);
+  ctx.save(); ctx.globalAlpha = 0.1; ctx.globalCompositeOperation = 'multiply';
+  ctx.drawImage(BLINDS, -W * 0.3 + Math.sin(t * 0.08) * 40 * U + t * 2 * U, -H * 0.3 + t * 1.2 * U, W * 1.6, H * 1.6); ctx.restore();
+  // 窗光：左上角一片暖亮
+  ctx.save(); ctx.globalCompositeOperation = 'soft-light'; const g = ctx.createRadialGradient(W * 0.15, H * 0.05, 0, W * 0.15, H * 0.05, H * 0.7); g.addColorStop(0, 'rgba(255,214,160,0.55)'); g.addColorStop(1, 'rgba(255,214,160,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+  // 期号大字：描边，很淡
+  ctx.save(); ctx.font = `900 ${720 * U}px ${SANS}`; ctx.textAlign = 'right'; ctx.strokeStyle = 'rgba(80,60,35,0.07)'; ctx.lineWidth = 3 * U; ctx.strokeText('02', W + 60 * U, H * 0.98); ctx.restore();
+  // 暗角
+  const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.8); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(50,35,20,0.16)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 }
 
-// ── B 孔版印刷：纸 + 两个专色（Riso 红、Riso 蓝）叠印，错位、半调、颗粒 ─────
-function plate(color, draw, dx = 0, dy = 0) {
-  const o = new OffscreenCanvas(Math.round(W), Math.round(H)), c = o.getContext('2d');
-  c.translate(dx, dy); draw(c);
-  c.globalCompositeOperation = 'source-in'; c.fillStyle = color; c.fillRect(-50, -50, W + 100, H + 100);
-  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(o, 0, 0, W, H); ctx.restore();
+// ── 基础图元 ─────────────────────────────────────────────
+const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, Math.max(0.01, h), r); };
+function txt(s, x, y, { size = 40, weight = 700, color = C.ink, align = 'left', alpha = 1, base = 'alphabetic' } = {}) {
+  if (alpha <= 0.01) return 0; ctx.save(); ctx.globalAlpha *= alpha; ctx.font = `${weight} ${size * U}px ${SANS}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = base; ctx.fillText(s, x, y);
+  const w = ctx.measureText(s).width; ctx.restore(); return w;
 }
-function halftone(c, x, y, w, h, angle, k) { // 在 (x,y,w,h) 范围内画旋转网格上的圆点，k = 浓度 0..1
-  c.save(); c.translate(x + w / 2, y + h / 2); c.rotate(angle); const step = 14 * U;
-  for (let i = -w; i < w; i += step) for (let j = -h; j < h; j += step) { const r = step * 0.5 * Math.sqrt(k(i, j)); if (r > 0.6) { c.beginPath(); c.arc(i, j, r, 0, Math.PI * 2); c.fill(); } }
-  c.restore();
-}
-function dirB(t) {
-  const PAPER = '#F5F0E6', RED = '#FF665E', BLUE = '#3255A4';
-  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
-  // 纸纹
-  ctx.save(); for (let i = 0; i < 2500; i++) { ctx.fillStyle = `rgba(120,100,70,${0.03 + hash(i, 5) * 0.04})`; ctx.fillRect(hash(i, 1) * W, hash(i, 2) * H, 1.2 * U, (2 + hash(i, 3) * 6) * U); } ctx.restore();
-  const px = W * 0.5, py = H * 0.575, pw = 470 * U, ph = 860 * U;
-  // 蓝版：标题、手机轮廓和半调阴影
-  plate(BLUE, c => {
-    c.font = `900 ${104 * U}px ${SANS}`; c.fillText('发完消息，', 80 * U, 300 * U); c.fillText('你看了几次', 80 * U, 430 * U); c.fillText('手机？', 80 * U, 560 * U);
-    c.save(); c.translate(px, py); c.rotate(0.08); c.lineWidth = 10 * U; c.beginPath(); c.roundRect(-pw / 2, -ph / 2, pw, ph, 64 * U); c.stroke();
-    c.beginPath(); c.roundRect(-pw / 2 + 34 * U, -ph / 2 + 34 * U, pw - 68 * U, ph - 68 * U, 40 * U); c.clip();
-    halftone(c, -pw / 2, -ph / 2, pw, ph, 0.26, (i, j) => clamp(0.15 + (j + ph / 2) / ph * 0.55)); c.restore();
-    c.font = `500 ${28 * U}px ${SANS}`; c.fillText('人为什么会这样 · EP.02', 82 * U, 182 * U);
-  }, 0, 0);
-  // 红版：屏幕上的一块亮、震动线、关键词「几次」叠印成紫，错位 3px
-  plate(RED, c => {
-    c.font = `900 ${104 * U}px ${SANS}`; const w = c.measureText('你看了').width; c.fillText('几次', 80 * U + w, 430 * U);
-    c.save(); c.translate(px, py); c.rotate(0.08);
-    c.beginPath(); c.roundRect(-pw / 2 + 34 * U, -ph / 2 + 34 * U, pw - 68 * U, 330 * U, 40 * U); c.fill();
-    c.restore();
-    c.lineWidth = 9 * U; c.lineCap = 'round';
-    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(px + s * (pw / 2 + (40 + k * 34) * U), py - 300 * U); c.lineTo(px + s * (pw / 2 + (60 + k * 34) * U), py - 200 * U); c.stroke(); }
-    halftone(c, 0, H * 0.78, W, H * 0.22, 0.78, (i, j) => clamp(0.35 + j / (H * 0.4)));
-  }, 3 * U, -2 * U);
-  // 屏幕上的通知（蓝字，压在红块上变深紫）
-  plate(BLUE, c => { c.save(); c.translate(px, py); c.rotate(0.08); c.font = `900 ${46 * U}px ${SANS}`; c.fillText('外卖', -pw / 2 + 70 * U, -ph / 2 + 160 * U); c.font = `700 ${34 * U}px ${SANS}`; c.fillText('您的订单已送达', -pw / 2 + 70 * U, -ph / 2 + 220 * U); c.restore(); }, -1 * U, 1 * U);
-  // 颗粒
-  ctx.save(); for (let i = 0; i < 6000; i++) { ctx.fillStyle = `rgba(40,30,20,${hash(i, 9) * 0.06})`; ctx.fillRect(hash(i, 7) * W, hash(i, 8) * H, 1.5 * U, 1.5 * U); } ctx.restore();
-  caption('不是他。', { color: PAPER, bg: BLUE });
-}
-
-// ── C 杂志拼贴：米白底、剪下来的纸片、撕边、胶带、红色马克笔圈 ───────────
-function torn(c, x, y, w, h, seed) {
-  c.beginPath(); const n = 40;
-  for (let i = 0; i <= n; i++) c.lineTo(x + w * i / n, y + (noise1(i * 0.7, seed) - 0.5) * 12 * U);
-  for (let i = 0; i <= n; i++) c.lineTo(x + w + (noise1(i * 0.7, seed + 1) - 0.5) * 10 * U, y + h * i / n);
-  for (let i = n; i >= 0; i--) c.lineTo(x + w * i / n, y + h + (noise1(i * 0.7, seed + 2) - 0.5) * 12 * U);
-  for (let i = n; i >= 0; i--) c.lineTo(x + (noise1(i * 0.7, seed + 3) - 0.5) * 10 * U, y + h * i / n);
-  c.closePath();
-}
-function paper(x, y, w, h, rot, color, seed, drawInside) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-  ctx.shadowColor = 'rgba(0,0,0,0.18)'; ctx.shadowBlur = 8 * U; ctx.shadowOffsetY = 4 * U;
-  torn(ctx, -w / 2, -h / 2, w, h, seed); ctx.fillStyle = color; ctx.fill(); ctx.shadowColor = 'transparent';
-  if (drawInside) { ctx.save(); torn(ctx, -w / 2, -h / 2, w, h, seed); ctx.clip(); drawInside(w, h); ctx.restore(); }
+const tw = (s, size, weight = 700) => { ctx.save(); ctx.font = `${weight} ${size * U}px ${SANS}`; const w = ctx.measureText(s).width; ctx.restore(); return w; };
+function card(x, y, w, h, r = 36, { lift = 1, fill = C.card } = {}) {
+  ctx.save();
+  // 外圈的柔光阴影（被窗光照出来的，偏暖）
+  ctx.shadowColor = `rgba(60,40,20,${0.13 * lift})`; ctx.shadowBlur = 80 * U * lift; ctx.shadowOffsetY = 34 * U * lift; ctx.fillStyle = fill; rr(x, y, w, h, r * U); ctx.fill();
+  // 贴地的实影
+  ctx.shadowColor = `rgba(40,25,10,${0.18 * lift})`; ctx.shadowBlur = 6 * U; ctx.shadowOffsetY = 3 * U; ctx.fill();
+  ctx.shadowColor = 'transparent';
+  if (fill === C.card) { const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#FFFFFF'); g.addColorStop(1, '#F8F6F2'); ctx.fillStyle = g; rr(x, y, w, h, r * U); ctx.fill(); }
+  // 顶边一条高光
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1.5 * U; rr(x + 1, y + 1, w - 2, h - 2, r * U); ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,0.05)'; ctx.lineWidth = 1 * U; rr(x, y, w, h, r * U); ctx.stroke();
   ctx.restore();
 }
-function tape(x, y, w, rot) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.fillStyle = 'rgba(240,232,200,0.78)'; ctx.beginPath();
-  const h = 46 * U; ctx.moveTo(-w / 2, -h / 2); for (let i = 0; i <= 6; i++) ctx.lineTo(-w / 2 + (i % 2 ? 6 : 0) * U, -h / 2 + h * i / 6);
-  ctx.lineTo(w / 2, h / 2); for (let i = 6; i >= 0; i--) ctx.lineTo(w / 2 - (i % 2 ? 6 : 0) * U, -h / 2 + h * i / 6); ctx.closePath(); ctx.fill(); ctx.restore(); }
-function marker(pts, color, w) { ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalAlpha = 0.9; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); ctx.restore(); }
-function dirC(t) {
-  const BG = '#F7F5F0', INK = '#161616', RED = '#E8452C', BLUE = '#2A4BD7';
-  ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
-  // 栏目小标签
-  paper(250 * U, 170 * U, 360 * U, 64 * U, -0.03, INK, 11, (w, h) => text('人为什么会这样 · 02', 0, 12 * U, { size: 28, weight: 700, color: BG, align: 'center' }));
-  // 标题：一行一张纸
-  paper(420 * U, 330 * U, 700 * U, 140 * U, 0.02, '#FFFFFF', 3, (w, h) => text('发完消息，', -w / 2 + 40 * U, 38 * U, { size: 96, weight: 900, color: INK }));
-  paper(560 * U, 480 * U, 860 * U, 150 * U, -0.025, BLUE, 5, (w, h) => text('你看了几次手机？', -w / 2 + 40 * U, 40 * U, { size: 96, weight: 900, color: '#FFFFFF' }));
-  // 聊天截图：剪下来的一块，白边，胶带贴住
-  const cx = W * 0.47, cy = H * 0.56;
-  paper(cx, cy, 640 * U, 560 * U, 0.04, '#FFFFFF', 8, (w, h) => {
-    ctx.fillStyle = '#EDEBE6'; ctx.fillRect(-w / 2 + 20 * U, -h / 2 + 20 * U, w - 40 * U, h - 40 * U);
-    text('他', -w / 2 + 60 * U, -h / 2 + 90 * U, { size: 32, weight: 700, color: INK });
-    ctx.font = `500 ${30 * U}px ${SANS}`; const m = '今晚有空吗？想跟你说件事', mw = ctx.measureText(m).width;
-    ctx.fillStyle = INK; rr(w / 2 - 60 * U - mw - 40 * U, -40 * U, mw + 40 * U, 76 * U, 26 * U); ctx.fill();
-    text(m, w / 2 - 80 * U, 10 * U, { size: 30, weight: 500, color: '#FFFFFF', align: 'right' });
-    text('已送达', w / 2 - 60 * U, 80 * U, { size: 24, weight: 500, color: '#8A8780', align: 'right' });
-    text('……', -w / 2 + 60 * U, 190 * U, { size: 40, weight: 700, color: '#B9B5AC' });
+const inn = (t, t0, d = 0.35) => clamp(spring(t - t0, { freq: 2.6, damp: 0.72 }));
+const out = (t, t1, d = 0.2) => 1 - ease.inCubic(seg(t, t1, t1 + d));
+
+// 光标：箭头，按下缩小并出一个扩散圆环
+function cursor(x, y, down = 0, ring = -1) {
+  ctx.save(); ctx.translate(x, y); const s = 1 - 0.12 * down; ctx.scale(s, s);
+  ctx.shadowColor = 'rgba(0,0,0,0.25)'; ctx.shadowBlur = 10 * U; ctx.shadowOffsetY = 4 * U;
+  ctx.fillStyle = C.ink; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 * U; ctx.beginPath();
+  ctx.moveTo(0, 0); ctx.lineTo(0, 56 * U); ctx.lineTo(14 * U, 43 * U); ctx.lineTo(25 * U, 68 * U); ctx.lineTo(36 * U, 63 * U); ctx.lineTo(25 * U, 39 * U); ctx.lineTo(44 * U, 39 * U); ctx.closePath(); ctx.stroke(); ctx.fill();
+  ctx.restore();
+  if (ring >= 0 && ring < 1) { ctx.save(); ctx.strokeStyle = C.acc; ctx.globalAlpha = 1 - ring; ctx.lineWidth = 4 * U; ctx.beginPath(); ctx.arc(x, y, (14 + ring * 60) * U, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+}
+
+// 手机：face = cos(翻面角)，<0 看到背面；screen(w,h) 在屏幕坐标里画内容（原点在屏幕左上）
+function phone(x, y, w, h, rot, face, screen, { lift = 1 } = {}) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(Math.max(0.02, Math.abs(face)), 1);
+  ctx.shadowColor = `rgba(0,0,0,${0.16 * lift})`; ctx.shadowBlur = 70 * U * lift; ctx.shadowOffsetY = 30 * U * lift;
+  ctx.fillStyle = '#1A1A1A'; rr(-w / 2, -h / 2, w, h, 70 * U); ctx.fill(); ctx.shadowColor = 'transparent';
+  { const eg = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); eg.addColorStop(0, 'rgba(255,255,255,0.35)'); eg.addColorStop(0.5, 'rgba(255,255,255,0.05)'); eg.addColorStop(1, 'rgba(255,255,255,0.25)'); ctx.strokeStyle = eg; ctx.lineWidth = 3 * U; rr(-w / 2 + 1.5 * U, -h / 2 + 1.5 * U, w - 3 * U, h - 3 * U, 69 * U); ctx.stroke(); }
+  if (face < 0) { // 背面：镜头模组 + 一点高光
+    ctx.fillStyle = '#262626'; rr(-w / 2 + 40 * U, -h / 2 + 40 * U, 170 * U, 170 * U, 40 * U); ctx.fill();
+    ctx.fillStyle = '#0D0D0D'; for (const [cx, cy] of [[85, 85], [165, 85], [85, 165]]) { ctx.beginPath(); ctx.arc(-w / 2 + cx * U, -h / 2 + cy * U, 28 * U, 0, Math.PI * 2); ctx.fill(); }
+  } else {
+    ctx.fillStyle = C.card; rr(-w / 2 + 14 * U, -h / 2 + 14 * U, w - 28 * U, h - 28 * U, 58 * U); ctx.fill();
+    ctx.save(); rr(-w / 2 + 14 * U, -h / 2 + 14 * U, w - 28 * U, h - 28 * U, 58 * U); ctx.clip(); ctx.translate(-w / 2 + 14 * U, -h / 2 + 14 * U); screen && screen(w - 28 * U, h - 28 * U);
+    const gl = ctx.createLinearGradient(0, 0, w, h * 0.6); gl.addColorStop(0, 'rgba(255,255,255,0)'); gl.addColorStop(0.42, 'rgba(255,255,255,0)'); gl.addColorStop(0.5, 'rgba(255,255,255,0.22)'); gl.addColorStop(0.62, 'rgba(255,255,255,0)'); ctx.fillStyle = gl; ctx.fillRect(0, 0, w, h); ctx.restore();
+  }
+  ctx.restore();
+}
+// 聊天界面（手机屏幕里）
+function chat(t, sw, sh, o = {}) {
+  ctx.fillStyle = C.soft; rr(0, 0, sw, 150 * U, [58 * U, 58 * U, 0, 0]); ctx.fill();
+  ctx.fillStyle = '#D9D6CF'; ctx.beginPath(); ctx.arc(70 * U, 95 * U, 26 * U, 0, Math.PI * 2); ctx.fill();
+  txt('他', 112 * U, 106 * U, { size: 32 }); txt('3 小时前在线', 112 * U, 140 * U, { size: 20, weight: 400, color: C.grey });
+  bubble(sw - 40 * U, 420 * U, 1, o.status ?? '已送达 · 22:14');
+  if (o.typing > 0) { const k = o.typing; ctx.save(); ctx.globalAlpha = k; ctx.fillStyle = C.soft; rr(40 * U, 520 * U, 130 * U, 64 * U, 30 * U); ctx.fill();
+    for (let i = 0; i < 3; i++) { ctx.fillStyle = C.grey; ctx.globalAlpha = k * (0.4 + 0.6 * Math.max(0, Math.sin(t * 9 - i * 0.9))); ctx.beginPath(); ctx.arc((72 + i * 32) * U, 552 * U, 9 * U, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore(); }
+  ctx.fillStyle = C.soft; rr(30 * U, sh - 140 * U, sw - 60 * U, 80 * U, 40 * U); ctx.fill();
+  if (Math.floor(t * 2) % 2 === 0) { ctx.fillStyle = C.acc; ctx.fillRect(66 * U, sh - 122 * U, 3 * U, 44 * U); }
+}
+const MSG = '今晚有空吗？想跟你说件事';
+function bubble(rightX, y, a = 1, status = null) {
+  ctx.save(); ctx.globalAlpha *= a; const mw = tw(MSG, 30, 500);
+  ctx.fillStyle = C.ink; rr(rightX - mw - 48 * U, y - 54 * U, mw + 48 * U, 78 * U, 30 * U); ctx.fill();
+  txt(MSG, rightX - 24 * U, y - 4 * U, { size: 30, weight: 500, color: '#fff', align: 'right' });
+  if (status) txt(status, rightX, y + 56 * U, { size: 20, weight: 400, color: C.grey, align: 'right' });
+  ctx.restore();
+}
+function toast(cx, cy, title, body, k, rot = 0) {
+  if (k <= 0.01) return; ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot); ctx.globalAlpha = clamp(k * 1.5);
+  ctx.shadowColor = 'rgba(0,0,0,0.13)'; ctx.shadowBlur = 40 * U; ctx.shadowOffsetY = 14 * U;
+  ctx.fillStyle = 'rgba(255,255,255,0.98)'; const w = Math.max(600 * U, tw(body, 22, 400) + 220 * U); rr(-w / 2, -62 * U, w, 124 * U, 30 * U); ctx.fill(); ctx.shadowColor = 'transparent';
+  ctx.fillStyle = '#E9E6DF'; rr(-w / 2 + 30 * U, -34 * U, 68 * U, 68 * U, 16 * U); ctx.fill();
+  txt(title, -w / 2 + 118 * U, -6 * U, { size: 26 }); txt(body, -w / 2 + 118 * U, 32 * U, { size: 22, weight: 400, color: C.grey });
+  ctx.restore();
+}
+function chip(cx, cy, s, { k = 1, fill = C.ink, color = '#fff', size = 30 } = {}) {
+  if (k <= 0.01) return; const w = tw(s, size, 700) + 44 * U, h = size * U * 1.9;
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(k, k); ctx.fillStyle = fill; rr(-w / 2, -h / 2, w, h, h / 2); ctx.fill();
+  txt(s, 0, 0, { size, color, align: 'center', base: 'middle' }); ctx.restore();
+}
+// 石头：噪声勾出来的一块灰
+function rock(cx, cy, r, seed = 1, fill = '#B8B2A6') {
+  ctx.save(); ctx.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, k = 1 + (noise1(i * 0.35, seed) - 0.5) * 0.35; ctx.lineTo(cx + Math.cos(a) * r * 1.25 * k, cy + Math.sin(a) * r * 0.8 * k); }
+  ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth = 3 * U; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(cx - r * 0.4, cy - r * 0.25, r * 0.35, r * 0.15, -0.3, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+}
+function snake(cx, cy, s, k = 1) {
+  ctx.save(); ctx.strokeStyle = C.acc; ctx.lineWidth = 18 * U * s; ctx.lineCap = 'round'; ctx.beginPath();
+  const n = Math.floor(40 * k); for (let i = 0; i <= n; i++) { const u = i / 40; ctx.lineTo(cx - 120 * U * s + u * 240 * U * s, cy + Math.sin(u * Math.PI * 2.5) * 40 * U * s); } ctx.stroke();
+  if (k > 0.95) { ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(cx + 112 * U * s, cy - 6 * U * s, 6 * U * s, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+}
+function bolt(cx, cy, s, a = 1) {
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(cx, cy); ctx.scale(s, s); ctx.fillStyle = C.acc; ctx.beginPath();
+  [[20, -140], [-60, 10], [0, 10], [-30, 140], [70, -30], [10, -30], [40, -140]].forEach(([x, y], i) => i ? ctx.lineTo(x * U, y * U) : ctx.moveTo(x * U, y * U)); ctx.closePath(); ctx.fill(); ctx.restore();
+}
+
+// ── 标题（左上，逐字弹上来）和字幕 ───────────────────────────
+function headline(t, lines, tIn, tOut, accent = []) {
+  let y = 300 * U;
+  lines.forEach((ln, li) => {
+    let x = 84 * U; const size = 92;
+    [...ln].forEach((g, i) => {
+      const k = tIn <= 0 ? 1 : inn(t, tIn + (li * 6 + i) * 0.03), o = tOut == null ? 1 : out(t, tOut + i * 0.01, 0.18);
+      ctx.save(); ctx.beginPath(); ctx.rect(x - 4, y - size * U * 0.95, tw(g, size) + 8, size * U * 1.2); ctx.clip();
+      txt(g, x, y + (1 - k) * size * U * 1.1 - (1 - o) * size * U * 1.1, { size, color: accent.includes(li * 100 + i) ? C.acc : C.ink });
+      ctx.restore(); x += tw(g, size);
+    });
+    y += 120 * U;
   });
-  tape(cx - 250 * U, cy - 290 * U, 180 * U, -0.5); tape(cx + 270 * U, cy - 270 * U, 160 * U, 0.45);
-  // 红色马克笔：圈住「已送达」，画一个箭头写「没回」
-  const ex = cx + 200 * U, ey = cy + 95 * U;
-  marker(Array.from({ length: 40 }, (_, i) => { const a = i / 38 * Math.PI * 2.15; return [ex + Math.cos(a) * 95 * U, ey + Math.sin(a) * 42 * U]; }), RED, 7 * U);
-  marker([[ex + 30 * U, ey + 60 * U], [ex + 80 * U, ey + 170 * U], [ex + 60 * U, ey + 250 * U]], RED, 7 * U);
-  marker([[ex + 40 * U, ey + 220 * U], [ex + 60 * U, ey + 250 * U], [ex + 92 * U, ey + 232 * U]], RED, 7 * U);
-  paper(ex - 10 * U, ey + 300 * U, 200 * U, 90 * U, -0.08, RED, 13, (w, h) => text('没回', 0, 20 * U, { size: 50, weight: 900, color: '#FFFFFF', align: 'center' }));
-  caption('不是他。', { color: INK, bg: '#FFFFFF' });
+}
+function captions(t) {
+  for (let i = 0; i < L.length; i++) {
+    const l = L[i], next = L[i + 1], end = next ? next.t0 - 0.05 : DUR;
+    if (t < l.t0 - 0.05 || t > end) continue;
+    const chunks = l.text.match(/(\{a:[^}]*\}|[^，。：？{|])+[，。：？|]?/g).map(c => c.replace('|', ''));
+    const len = c => c.replace(/\{a:|\}|[，。：？]/g, '').length; let total = chunks.reduce((a, c) => a + len(c), 0);
+    if (total <= 15 && !l.text.includes('|')) { drawCap(l.text.replace(/[，。]$/, ''), clamp((t - l.t0 + 0.05) / 0.1)); return; }
+    let acc = l.t0;
+    for (let k = 0; k < chunks.length; k++) { const d = (l.t1 - l.t0) * len(chunks[k]) / total, c0 = acc, c1 = k === chunks.length - 1 ? end : acc + d; acc += d;
+      if (t >= c0 && t < c1) { drawCap(chunks[k].replace(/[，。]$/, ''), clamp((t - c0 + 0.05) / 0.1)); return; } }
+  }
+}
+function drawCap(s, a) {
+  const parts = []; let k = null, buf = '';
+  for (let i = 0; i < s.length; i++) { const ch = s[i]; if (ch === '{') { if (buf) parts.push([buf, k]); buf = ''; k = 1; i += 2; continue; } if (ch === '}') { parts.push([buf, k]); buf = ''; k = null; continue; } buf += ch; }
+  if (buf) parts.push([buf, k]);
+  const size = 48, w = parts.reduce((m, [p]) => m + tw(p, size, 500), 0), y = H * 0.905;
+  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = C.ink; rr((W - w) / 2 - 26 * U, y - 44 * U, w + 52 * U, 68 * U, 12 * U); ctx.fill();
+  let x = (W - w) / 2; for (const [p, kk] of parts) { x += txt(p, x, y, { size, weight: 500, color: kk ? C.acc : '#fff' }); } ctx.restore();
 }
 
+// ── 各段 ─────────────────────────────────────────────────
+const PX = W / 2, PY = H * 0.585, PW = 520 * U, PH = 960 * U;
+// 手机的翻面角：FLIPS 里每个时间点翻一次（背→正→背……），每次 0.32 秒，带一点过冲
+function faceAt(t) {
+  let state = -1, cosv = -1;
+  for (const f of FLIPS) { if (t < f) break; const p = seg(t, f, f + 0.32), to = -state; const ang = lerp(state < 0 ? Math.PI : 0, to < 0 ? Math.PI : 0, ease.inOutCubic(p)); cosv = Math.cos(ang); if (p >= 1) state = to; }
+  if (t < FLIPS[0]) cosv = -1;
+  return cosv;
+}
+function flipCount(t) { return FLIPS.filter(f => t >= f + 0.16).length; }
+
+function sHook(t) {
+  headline(t, ['发完消息，', '你看了几次手机？'], 0, T.expIn - 0.5, [103, 104]);
+  txt('EP.02 · 人为什么会这样', 86 * U, 196 * U, { size: 26, weight: 500, color: C.grey, alpha: out(t, T.expIn - 0.5) });
+  // 震动：开头两下，手机跳起来
+  const buzz = pulse(t, [0.05, 0.36], 0.18) + pulse(t, FLIPS.filter(f => f > 6 && f < 6.5), 0.15);
+  const jx = Math.sin(t * 90) * 10 * U * buzz, jy = -Math.abs(Math.sin(t * 45)) * 18 * U * buzz;
+  const face = faceAt(t), rot = -0.05 + Math.sin(t * 60) * 0.02 * buzz + 0.08 * pulse(t, FLIPS, 0.35) * Math.sign(Math.sin(FLIPS.findLastIndex(f => t >= f) + 1));
+  const zoomPush = ease.inOutCubic(seg(t, L[2].t0, L[2].t0 + 0.6)) * (1 - ease.inOutCubic(seg(t, L[3].t0, L[3].t0 + 0.4)));
+  ctx.save();
+  // 「没回」那段：镜头推到「已送达」
+  // 急推：焦点从画面中心挪到「已送达」
+  const z = 1 + 0.6 * zoomPush + 0.1 * pulse(t, L[1].t0, 0.25), fx = lerp(W / 2, PX + 170 * U, zoomPush), fy = lerp(H / 2, PY, zoomPush);
+  ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-fx, -fy);
+  phone(PX + jx, PY + jy, PW, PH, rot, face, (sw, sh) => chat(t, sw, sh, { typing: clamp(seg(t, at(2, 0.3), at(2, 0.4))) * out(t, at(2, 0.75)) }), { lift: 1 + buzz });
+  ctx.restore();
+  if (buzz > 0.05) { ctx.save(); ctx.strokeStyle = C.acc; ctx.lineWidth = 5 * U; ctx.lineCap = 'round'; ctx.globalAlpha = clamp(buzz * 2);
+    for (const s of [-1, 1]) for (let k = 0; k < 2; k++) { ctx.beginPath(); ctx.arc(PX + s * (PW / 2 + 30 * U), PY - 260 * U, (30 + k * 28) * U, s > 0 ? -0.6 : Math.PI - 0.6, s > 0 ? 0.6 : Math.PI + 0.6); ctx.stroke(); } ctx.restore(); }
+  // 外卖通知：翻过来后滑下来；「不是他」时左右甩两下再消失
+  const tk = inn(t, FLIPS[0] + 0.3) * out(t, L[1].t1 + 0.2);
+  const no = Math.sin((t - L[1].t0) * 30) * 26 * U * Math.max(0, 1 - (t - L[1].t0) / 0.6) * (t > L[1].t0 ? 1 : 0);
+  toast(W / 2 + no, H * 0.5 - (1 - tk) * 300 * U, '外卖', '您的订单已送达，请及时取餐', tk, -0.025);
+  // 「没回」：橙色大字砸下来
+  const nk = inn(t, at(2, 0.7)) * out(t, L[3].t0 + 0.1);
+  if (nk > 0.01) { ctx.save(); ctx.translate(W * 0.73, H * 0.43); ctx.rotate(-0.08); ctx.scale(0.6 + 0.4 * nk, 0.6 + 0.4 * nk); txt('没回', 0, 0, { size: 150, weight: 900, color: C.acc, align: 'center', alpha: nk }); ctx.restore(); }
+  // 计时器：扣下去以后 1→10 秒
+  const ck = inn(t, T.countIn) * out(t, T.countOut);
+  if (ck > 0.01) { const v = Math.min(10, 1 + Math.floor(seg(t, T.countIn, T.countOut - 0.4) * 10)); ctx.save(); ctx.globalAlpha = ck;
+    card(W / 2 - 220 * U, PY - 110 * U, 440 * U, 220 * U, 40); txt(`${v} 秒`, W / 2, PY + 50 * U, { size: 130, weight: 900, align: 'center' }); ctx.restore(); }
+  // 第 N 次
+  const n = flipCount(t); const nkk = clamp(seg(t, T.counterIn, T.counterIn + 0.2)) * out(t, T.expIn - 0.3);
+  if (n > 1 && nkk > 0) chip(W * 0.78, H * 0.27, `第 ${Math.ceil(n / 2)} 次`, { k: nkk * (1 + 0.15 * pulse(t, FLIPS, 0.15)), fill: C.acc, size: 40 });
+}
+// 实验：手机变形成卡片 → 两块石头 → 蛇和闪电 → 概率滑块
+function sExp(t) {
+  headline(t, ['一个实验'], T.expIn + 0.1, T.resIn - 0.4);
+  const m = glide(seg(t, T.expIn, T.expIn + 0.7));
+  // 形变链：手机的外框变成实验卡
+  const box = [lerp(PX - PW / 2, 90 * U, m), lerp(PY - PH / 2, H * 0.24, m), lerp(PW, W - 180 * U, m), lerp(PH, 380 * U, m)];
+  const split = glide(seg(t, L[5].t0, L[5].t0 + 0.7));
+  if (split < 1) { ctx.save(); ctx.globalAlpha = 1 - split; card(...box, lerp(70, 40, m), { fill: m < 0.3 ? '#1A1A1A' : C.card }); ctx.restore();
+    const a = clamp(seg(t, T.expIn + 0.5, T.expIn + 0.8)) * (1 - split);
+    txt('2016', 140 * U, H * 0.24 + 150 * U, { size: 120, weight: 900, alpha: a }); txt('伦敦大学学院（UCL）', 140 * U, H * 0.24 + 240 * U, { size: 44, alpha: a });
+    txt('de Berker 等，Nature Communications', 140 * U, H * 0.24 + 310 * U, { size: 26, weight: 400, color: C.grey, alpha: a }); }
+  // 45 个受试者：卡片下面一格格亮起来，分开成石头时收走
+  const gk = (1 - split) * clamp(seg(t, T.expIn + 0.9, T.expIn + 1.2));
+  if (gk > 0.01) for (let i = 0; i < 45; i++) { const cx2 = 150 * U + (i % 9) * 97 * U, cy2 = H * 0.24 + 470 * U + Math.floor(i / 9) * 110 * U;
+    const k2 = inn(t, T.expIn + 1.0 + i * 0.04); ctx.save(); ctx.globalAlpha = gk * k2; ctx.fillStyle = i === 22 ? C.acc : C.ink;
+    ctx.beginPath(); ctx.arc(cx2, cy2 - 18 * U, 15 * U * k2, 0, Math.PI * 2); ctx.fill(); rr(cx2 - 24 * U, cy2 + 2 * U, 48 * U, 34 * U * k2, [24 * U, 24 * U, 6 * U, 6 * U]); ctx.fill(); ctx.restore(); }
+  if (gk > 0.01) txt('45 个人', W / 2, H * 0.24 + 1090 * U, { size: 44, align: 'center', alpha: gk * clamp(seg(t, T.expIn + 2.6, T.expIn + 2.9)) });
+  // 两块石头卡
+  const ry = H * 0.42, rw = 400 * U, rh = 400 * U;
+  if (split > 0) {
+    const flip = seg(t, T.reveal, T.reveal + 0.35), fc = Math.cos(flip * Math.PI);
+    for (const [i, cx] of [[0, W * 0.27], [1, W * 0.73]]) {
+      const x = lerp(W / 2, cx, split), sc = i === 0 ? Math.abs(fc) : 1;
+      ctx.save(); ctx.translate(x, ry); ctx.scale(Math.max(0.02, sc), 1);
+      card(-rw / 2, -rh / 2, rw, rh, 40, { fill: i === 0 && fc < 0 ? '#FFF4EE' : C.card });
+      if (i === 0 && fc < 0) snake(0, 0, 0.9, clamp(seg(t, T.reveal + 0.2, T.reveal + 0.6))); else rock(0, 20 * U, 110 * U, i + 3);
+      ctx.restore();
+    }
+    chip(W / 2, ry + rh / 2 + 70 * U, '45 人 · 320 轮', { k: inn(t, L[5].t0 + 0.8), size: 30 });
+    txt('有没有蛇？', W / 2, ry - rh / 2 - 50 * U, { size: 48, align: 'center', alpha: inn(t, L[5].t0 + 1.2) * out(t, T.reveal) });
+  }
+  // 光标：进来，点左边那块
+  const ck = clamp(seg(t, L[5].t0 + 1.2, L[5].t0 + 1.5)) * out(t, T.reveal + 0.6);
+  if (ck > 0) { const p = tween(t, [[L[5].t0 + 1.2, [W * 0.9, H * 0.7]], [T.tap - 0.05, [W * 0.3, H * 0.45], glide]]); cursor(p[0], p[1], t > T.tap && t < T.tap + 0.15 ? 1 : 0, t > T.tap ? seg(t, T.tap, T.tap + 0.4) : -1); }
+  // 闪电：橙色闪屏 + 大字
+  const zk = pulse(t, T.zap, 0.35);
+  if (t > T.zap - 0.05) { bolt(W * 0.27, ry - 40 * U, 1.3 * inn(t, T.zap), clamp(1 - seg(t, T.zap + 1.2, T.zap + 1.5)));
+    chip(W * 0.27, ry + rh / 2 + 70 * U, '挨电', { k: inn(t, T.zap + 0.1) * out(t, L[7].t0), fill: C.acc, size: 40 }); }
+  if (zk > 0.05) { ctx.save(); ctx.globalAlpha = zk * 0.55; ctx.fillStyle = C.acc; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+  // 概率滑块：乱跳，前沿快后沿慢
+  const sk = inn(t, L[7].t0 + 0.2) * out(t, T.resIn - 0.2);
+  if (sk > 0.01) { const tx = 120 * U, tw2 = W - 240 * U, ty = H * 0.66;
+    ctx.save(); ctx.globalAlpha = sk; card(80 * U, ty - 110 * U, W - 160 * U, 220 * U, 36);
+    txt('有蛇的概率', tx, ty - 40 * U, { size: 32 });
+    const keys = [[L[7].t0 + 0.2, 0.2], [L[7].t0 + 0.8, 0.85], [L[7].t0 + 1.4, 0.3], [L[7].t0 + 2.0, 0.7], [L[7].t0 + 2.5, 0.5]];
+    const lead = springTo(t, keys.map(([tt, v]) => [tt, v, { freq: 3.6, damp: 0.8 }])), trail = springTo(t, keys.map(([tt, v]) => [tt, v, { freq: 2.0, damp: 0.85 }]));
+    ctx.fillStyle = C.line; rr(tx, ty + 20 * U, tw2, 14 * U, 7 * U); ctx.fill();
+    ctx.fillStyle = C.acc; rr(tx, ty + 20 * U, tw2 * Math.max(lead, trail), 14 * U, 7 * U); ctx.fill();
+    const kx = tx + tw2 * lead; ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,0.2)'; ctx.shadowBlur = 12 * U; ctx.beginPath(); ctx.arc(kx, ty + 27 * U, 26 * U, 0, Math.PI * 2); ctx.fill(); ctx.shadowColor = 'transparent';
+    txt(`${Math.round(lead * 100)}%`, W - 120 * U, ty - 40 * U, { size: 40, weight: 900, color: C.acc, align: 'right' }); ctx.restore(); }
+}
+// 结果：曲线卡
+function sRes(t) {
+  headline(t, ['最紧张的时候？'], T.resIn, T.youIn - 0.4);
+  const k = inn(t, T.resIn) * out(t, T.youIn - 0.2);
+  if (k < 0.01) return;
+  const x0 = 120 * U, x1 = W - 120 * U, y0 = H * 0.68, y1 = H * 0.36;
+  ctx.save(); ctx.globalAlpha = k; card(80 * U, H * 0.3, W - 160 * U, H * 0.47, 40);
+  ctx.strokeStyle = C.line; ctx.lineWidth = 3 * U; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y0); ctx.stroke();
+  txt('0%', x0, y0 + 50 * U, { size: 26, weight: 500, color: C.grey }); txt('有蛇的概率', W / 2, y0 + 50 * U, { size: 26, weight: 500, color: C.grey, align: 'center' }); txt('100%', x1, y0 + 50 * U, { size: 26, weight: 500, color: C.grey, align: 'right' });
+  txt('示意', x1, H * 0.3 + 60 * U, { size: 22, weight: 500, color: C.grey, align: 'right' });
+  // 紧张程度：倒 U，50% 最高
+  const p1 = ease.inOutCubic(seg(t, T.resIn + 0.4, T.resIn + 2.0));
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 9 * U; ctx.lineCap = 'round'; ctx.beginPath();
+  for (let i = 0; i <= 100 * p1; i++) { const u = i / 100; ctx.lineTo(lerp(x0, x1, u), lerp(y0, y1, Math.sin(u * Math.PI) ** 1.4)); } ctx.stroke();
+  txt('紧张程度', x0 + 20 * U, y1 + 40 * U, { size: 30, alpha: clamp(seg(t, T.resIn + 1.6, T.resIn + 2)) });
+  const pk = inn(t, T.peak);
+  if (pk > 0) { ctx.fillStyle = C.acc; ctx.beginPath(); ctx.arc(W / 2, y1, 22 * U * pk * (1 + 0.3 * pulse(t, T.peak, 0.3)), 0, Math.PI * 2); ctx.fill();
+    chip(W / 2, y1 - 70 * U, '完全猜不准', { k: pk, fill: C.acc, size: 34 }); }
+  // 挨电的可能：一条斜线
+  const p2 = ease.inOutCubic(seg(t, L[9].t0, L[9].t0 + 1.0));
+  if (p2 > 0) { ctx.setLineDash([16 * U, 14 * U]); ctx.strokeStyle = C.grey; ctx.lineWidth = 6 * U; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(lerp(x0, x1, p2), lerp(y0, y1 + 60 * U, p2)); ctx.stroke(); ctx.setLineDash([]);
+    txt('挨电的可能', x1 - 20 * U, y1 + 110 * U, { size: 28, weight: 500, color: C.grey, align: 'right', alpha: clamp(seg(t, L[9].t0 + 0.8, L[9].t0 + 1.1)) }); }
+  ctx.restore();
+}
+// 你：石头卡变形成气泡 → 会回/不会回 → 疯狂翻手机
+function sYou(t) {
+  headline(t, ['那条消息，', '就是那块石头。'], T.youIn, T.phoneBack - 0.3, [107, 108]);
+  const m = glide(seg(t, T.morph, T.morph + 0.8));
+  const mw = tw(MSG, 30, 500) + 48 * U;
+  if (t < T.phoneBack) {
+    ctx.save(); ctx.translate(W / 2, H * 0.5); ctx.scale(1.55, 1.55); ctx.translate(-W / 2, -H * 0.5);
+    const bx = lerp(W / 2 - 200 * U, W / 2 - mw / 2, m), by = lerp(H * 0.42 - 200 * U, H * 0.45 - 54 * U, m), bw = lerp(400 * U, mw, m), bh = lerp(400 * U, 78 * U, m);
+    ctx.save(); ctx.globalAlpha = inn(t, T.youIn); card(bx, by, bw, bh, lerp(40, 30, m), { fill: mix(C.card, C.ink, m) }); ctx.restore();
+    if (m < 0.6) { ctx.save(); ctx.globalAlpha = (1 - m / 0.6) * inn(t, T.youIn); rock(W / 2, H * 0.42 + 20 * U, 110 * U * (1 - m), 4); ctx.restore(); }
+    if (m > 0.6) { ctx.save(); ctx.globalAlpha = (m - 0.6) / 0.4; txt(MSG, W / 2, H * 0.45 - 4 * U, { size: 30, weight: 500, color: '#fff', align: 'center' }); txt('已送达', W / 2 + mw / 2, H * 0.45 + 56 * U, { size: 22, weight: 400, color: C.grey, align: 'right' }); ctx.restore(); }
+    // 会回 / 不会回：指示条来回甩，越来越快
+    const sk = inn(t, L[11].t0) ;
+    if (sk > 0.01) { const sx = W / 2 - 300 * U, sy = H * 0.56, sw = 600 * U;
+      ctx.save(); ctx.globalAlpha = sk; ctx.fillStyle = '#E4E1DA'; rr(sx, sy, sw, 96 * U, 48 * U); ctx.fill();
+      const keys = []; let tt = L[11].t0 + 0.3, iv = 0.55, side = 0; while (tt < T.phoneBack) { keys.push([tt, side]); side = 1 - side; tt += iv; iv = Math.max(0.12, iv * 0.8); }
+      const lead = springTo(t, keys.map(([a, v]) => [a, v, { freq: 4, damp: 0.75 }])), trail = springTo(t, keys.map(([a, v]) => [a, v, { freq: 2.4, damp: 0.8 }]));
+      const l = Math.min(lead, trail), r = Math.max(lead, trail);
+      ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,0.12)'; ctx.shadowBlur = 16 * U; rr(sx + 8 * U + l * (sw / 2), sy + 8 * U, sw / 2 - 16 * U + (r - l) * sw / 2, 80 * U, 40 * U); ctx.fill(); ctx.shadowColor = 'transparent';
+      txt('会回', sx + sw / 4, sy + 62 * U, { size: 36, align: 'center', color: lead < 0.5 ? C.ink : C.grey }); txt('不会回', sx + sw * 3 / 4, sy + 62 * U, { size: 36, align: 'center', color: lead >= 0.5 ? C.ink : C.grey });
+      ctx.restore(); }
+    ctx.restore();
+  } else {
+    // 手机回来，疯狂翻面
+    const k = glide(seg(t, T.phoneBack, T.phoneBack + 0.5)), freeze = seg(t, T.freeze, T.freeze + 0.8);
+    const face = faceAt(t), sc = lerp(0.6, 1, k) * lerp(1, 0.85, ease.inOutCubic(freeze));
+    ctx.save(); ctx.translate(PX, PY); ctx.scale(sc, sc); ctx.rotate(0.06 * pulse(t, FLIPS, 0.2)); ctx.translate(-PX, -PY);
+    phone(PX, PY, PW, PH, -0.04, face, (sw, sh) => chat(t, sw, sh));
+    ctx.restore();
+    const n = flipCount(t), start = flipCount(T.phoneBack);
+    const shown = t < T.freeze ? Math.min(23, 7 + Math.round((n - start) * 16 / Math.max(1, FLIPS.filter(f => f > T.phoneBack).length))) : 23;
+    chip(W * 0.75, H * 0.27, `第 ${shown} 次`, { k: inn(t, T.phoneBack + 0.2) * (1 + 0.2 * pulse(t, FLIPS, 0.12) + 0.3 * pulse(t, T.freeze, 0.3)), fill: C.acc, size: 46 });
+    headline(t, ['想早一秒', '结束猜不准。'], T.phoneBack + 0.2, T.tipIn - 0.4, [102, 103, 104, 105]);
+  }
+}
+// 建议：计时卡
+function sTip(t) {
+  headline(t, ['定个时间，', '再看。'], T.tipIn, T.askIn - 0.4, [0, 1, 2, 3]);
+  const k = inn(t, T.tipIn) * out(t, T.askIn - 0.2); if (k < 0.01) return;
+  const cy = H * 0.52; ctx.save(); ctx.globalAlpha = k; card(140 * U, cy - 300 * U, W - 280 * U, 600 * U, 48);
+  const run = seg(t, T.timerGo, T.timerGo + 60 * 20) * 0 + seg(t, T.timerGo, T.askIn); // 进度环只走一点点：示意在计时
+  const left = 20 * 60 - Math.floor(Math.max(0, t - T.timerGo));
+  txt(`${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`, W / 2, cy - 30 * U, { size: 170, weight: 900, align: 'center' });
+  // 按钮 → 进度环（形变）
+  const mm = glide(seg(t, T.timerGo, T.timerGo + 0.5));
+  const bw = lerp(320 * U, 110 * U, mm), bx = W / 2 - bw / 2, by = cy + 100 * U;
+  ctx.fillStyle = mm < 0.5 ? C.ink : 'rgba(0,0,0,0)'; rr(bx, by, bw, 110 * U, 55 * U); ctx.fill();
+  if (mm < 0.5) txt('开始', W / 2, by + 72 * U, { size: 44, color: '#fff', align: 'center', alpha: 1 - mm * 2 });
+  else { ctx.strokeStyle = C.line; ctx.lineWidth = 10 * U; ctx.beginPath(); ctx.arc(W / 2, by + 55 * U, 50 * U, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = C.acc; ctx.beginPath(); ctx.arc(W / 2, by + 55 * U, 50 * U, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * 0.08 * clamp((t - T.timerGo) / 4)); ctx.stroke(); }
+  ctx.restore();
+  const cp = tween(t, [[T.tipIn + 0.5, [W * 0.85, H * 0.8]], [T.timerGo - 0.05, [W / 2 + 40 * U, cy + 160 * U], glide], [T.timerGo + 1.2, [W * 0.8, H * 0.75], ease.inOutCubic]]);
+  cursor(cp[0], cp[1], t > T.timerGo && t < T.timerGo + 0.15 ? 1 : 0, t > T.timerGo ? seg(t, T.timerGo, T.timerGo + 0.4) : -1);
+}
+// 提问：投票卡，不显示票数
+function sAsk(t) {
+  headline(t, ['你多久', '看一次？'], T.askIn, T.endIn - 0.4, [100, 101, 102]);
+  const k = inn(t, T.askIn) * out(t, T.endIn - 0.2); if (k < 0.01) return;
+  const opts = [['A', '一分钟'], ['B', '五分钟'], ['C', '直接关机']];
+  opts.forEach(([a, s], i) => {
+    const ok = inn(t, T.opt[i]), y = H * 0.4 + i * 190 * U, hov = t > T.opt[i] && (i === 2 ? t < T.endIn : t < T.opt[i + 1]);
+    ctx.save(); ctx.globalAlpha = k * ok; ctx.translate(0, (1 - ok) * 60 * U);
+    card(120 * U, y, W - 240 * U, 150 * U, 34, { fill: hov ? '#FFF1EA' : C.card });
+    ctx.fillStyle = hov ? C.acc : C.ink; ctx.beginPath(); ctx.arc(200 * U, y + 75 * U, 42 * U, 0, Math.PI * 2); ctx.fill();
+    txt(a, 200 * U, y + 75 * U, { size: 44, weight: 900, color: '#fff', align: 'center', base: 'middle' }); txt(s, 280 * U, y + 75 * U, { size: 52, base: 'middle' });
+    ctx.restore();
+  });
+  const i = Math.max(0, T.opt.findLastIndex(x => t >= x));
+  const cp = tween(t, [[T.opt[0], [W * 0.8, H * 0.47]], [T.opt[1], [W * 0.8, H * 0.47 + 190 * U], glide], [T.opt[2], [W * 0.8, H * 0.47 + 380 * U], glide]]);
+  if (t > T.opt[0] + 0.2) cursor(cp[0], cp[1]);
+}
+// 结尾：名片卡 + 关注 + 下期预告
+function sEnd(t) {
+  const k = inn(t, T.endIn); const cy = H * 0.45;
+  ctx.save(); ctx.globalAlpha = k; ctx.translate(0, (1 - k) * 80 * U);
+  card(120 * U, cy - 260 * U, W - 240 * U, 520 * U, 48);
+  ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(W / 2, cy - 120 * U, 80 * U, 0, Math.PI * 2); ctx.fill();
+  txt('L', W / 2, cy - 120 * U, { size: 90, weight: 900, color: '#fff', align: 'center', base: 'middle' });
+  txt('Leo', W / 2, cy + 20 * U, { size: 64, weight: 900, align: 'center' });
+  txt('人为什么会这样 · 每期一个说不清为什么的瞬间', W / 2, cy + 80 * U, { size: 26, weight: 500, color: C.grey, align: 'center' });
+  const fm = glide(seg(t, T.follow, T.follow + 0.4)), bw = lerp(300 * U, 360 * U, fm);
+  ctx.fillStyle = mix(C.acc, '#E4E1DA', fm); rr(W / 2 - bw / 2, cy + 130 * U, bw, 100 * U, 50 * U); ctx.fill();
+  txt(fm < 0.5 ? '关注' : '已关注 ✓', W / 2, cy + 196 * U, { size: 40, color: fm < 0.5 ? '#fff' : C.ink, align: 'center' });
+  ctx.restore();
+  const cp = tween(t, [[T.endIn + 0.6, [W * 0.85, H * 0.82]], [T.follow - 0.05, [W / 2 + 30 * U, cy + 190 * U], glide], [T.follow + 1.5, [W * 0.75, H * 0.78], ease.inOutCubic]]);
+  if (t > T.endIn + 0.6) cursor(cp[0], cp[1], t > T.follow && t < T.follow + 0.15 ? 1 : 0, t > T.follow ? seg(t, T.follow, T.follow + 0.4) : -1);
+  const nk = inn(t, T.next);
+  if (nk > 0.01) { ctx.save(); ctx.globalAlpha = clamp(nk * 1.4); ctx.translate(0, -(1 - nk) * 300 * U); card(120 * U, H * 0.08, W - 240 * U, 250 * U, 40);
+    chip(240 * U, H * 0.08 + 70 * U, '下期', { fill: C.acc, size: 30 }); txt('为什么储值卡一办，', 160 * U, H * 0.08 + 160 * U, { size: 50 }); txt('你就停不下来', 160 * U, H * 0.08 + 225 * U, { size: 50, color: C.acc }); ctx.restore(); }
+}
+
+const SC = [[0, T.expIn, sHook], [T.expIn, T.resIn, sExp], [T.resIn, T.youIn, sRes], [T.youIn, T.tipIn, sYou], [T.tipIn, T.askIn, sTip], [T.askIn, T.endIn, sAsk], [T.endIn, DUR + 1, sEnd]];
+const at = (i, f) => L[i].t0 + (L[i].t1 - L[i].t0) * f;
 window.DUR = DUR;
-window.render = t => { ctx.save(); ({ a: dirA, b: dirB, c: dirC })[DIR](t); ctx.restore(); };
-await loadFonts([`700 92px ${SANS}`, `900 92px ${SANS}`, `500 30px ${SANS}`]);
+window.render = t => {
+  ctx.save(); ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H); stage(t);
+  const [sx, sy, sr] = shake(t, SHAKES, 9 * U, 0.2, 3), [bx, by, br] = shake(t, BIG, 26 * U, 0.35, 5);
+  ctx.translate(W / 2 + sx + bx, H / 2 + sy + by); ctx.rotate(sr + br); ctx.translate(-W / 2, -H / 2);
+  for (const [a, b, f] of SC) if (t >= a - 0.6 && t < b + 0.3) f(t);
+  ctx.restore();
+  captions(t);
+};
+await loadFonts([`700 92px ${SANS}`, `900 92px ${SANS}`, `500 30px ${SANS}`, `400 22px ${SANS}`]);
 window.render(0);
 window.READY = true;
 </script>
