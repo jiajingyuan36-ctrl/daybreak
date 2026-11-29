@@ -1,0 +1,8 @@
+audio/*.wav
+audio/vo/
+out/
+qa/stills/t_*.png
+qa/directions/
+audio/*.wav
+audio/cues.json
+audio/final_lufs.wav
