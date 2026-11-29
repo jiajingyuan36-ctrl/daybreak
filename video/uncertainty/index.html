@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>发完消息</title>
+<style>
+  @font-face { font-family: "Sans"; src: url(fonts/SourceHanSansCN.woff2) format("woff2"); }
+  @font-face { font-family: "Serif1"; src: url(fonts/serif-sc-core.woff2) format("woff2"); }
+  @font-face { font-family: "Serif2"; src: url(fonts/serif-sc-extra.woff2) format("woff2"); }
+  html, body { margin: 0; background: #EFEDE8; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module" src="./preview.js"></script>
+<script type="module">
+// 风格帧阶段：三个方向（?dir=a|b|c）画同一时刻：开头第 1 秒「手机翻过来」。
+// A 极简界面（minimal-ui）  B 孔版印刷（risograph-print）  C 杂志拼贴（editorial-collage）
+import { DUR } from './timeline.js';
+import { hash, noise1, clamp, lerp, stageSize, setupCanvas, loadFonts } from './motion.js';
+
+const { W, H } = stageSize();
+const ctx = setupCanvas(document.getElementById('c'), W, H);
+const U = W / 1080;
+const DIR = new URLSearchParams(location.search).get('dir') || 'a';
+const SANS = '"Sans",sans-serif', SERIF = '"Serif1","Serif2","Sans",serif';
+
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function text(s, x, y, { size = 60, weight = 700, color = '#111', align = 'left', font = SANS, alpha = 1 } = {}) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.font = `${weight} ${size * U}px ${font}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'alphabetic'; ctx.fillText(s, x, y); ctx.restore();
+}
+function caption(s, { color = '#111', bg = null, y = H * 0.905 } = {}) {
+  ctx.save(); ctx.font = `500 ${50 * U}px ${SANS}`; const w = ctx.measureText(s).width;
+  if (bg) { ctx.fillStyle = bg; rr((W - w) / 2 - 24 * U, y - 46 * U, w + 48 * U, 70 * U, 10 * U); ctx.fill(); }
+  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.fillText(s, W / 2, y); ctx.restore();
+}
+
+// ── A 极简界面：暖灰舞台，一部手机，聊天界面，左对齐大标题 ─────────────
+function dirA(t) {
+  const C = { bg: '#EFEDE8', card: '#FFFFFF', ink: '#121212', grey: '#8A8780', acc: '#FF5B1F', bubbleMe: '#121212' };
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  // 标题：左对齐、两行、关键词强调色
+  text('发完消息，', 84 * U, 300 * U, { size: 92 });
+  ctx.save(); ctx.font = `700 ${92 * U}px ${SANS}`; const w1 = ctx.measureText('你看了').width; ctx.restore();
+  text('你看了', 84 * U, 420 * U, { size: 92 }); text('几次', 84 * U + w1, 420 * U, { size: 92, color: C.acc });
+  ctx.save(); ctx.font = `700 ${92 * U}px ${SANS}`; const w2 = ctx.measureText('你看了几次').width; ctx.restore();
+  text('手机？', 84 * U + w2, 420 * U, { size: 92 });
+  text('EP.02 · 人为什么会这样', 86 * U, 196 * U, { size: 26, weight: 500, color: C.grey });
+  // 手机：刚翻过来，微微倾斜，浮起的投影
+  const px = W * 0.5, py = H * 0.585, pw = 520 * U, ph = 960 * U, rot = -0.05;
+  ctx.save(); ctx.translate(px, py); ctx.rotate(rot);
+  ctx.shadowColor = 'rgba(0,0,0,0.16)'; ctx.shadowBlur = 70 * U; ctx.shadowOffsetY = 30 * U;
+  ctx.fillStyle = '#1A1A1A'; rr(-pw / 2, -ph / 2, pw, ph, 70 * U); ctx.fill(); ctx.shadowColor = 'transparent';
+  ctx.fillStyle = C.card; rr(-pw / 2 + 14 * U, -ph / 2 + 14 * U, pw - 28 * U, ph - 28 * U, 58 * U); ctx.fill();
+  // 顶部：对方名字、灰色的在线点
+  const sx = -pw / 2 + 14 * U, sy = -ph / 2 + 14 * U, sw = pw - 28 * U;
+  ctx.fillStyle = '#F4F3F0'; rr(sx, sy, sw, 150 * U, [58 * U, 58 * U, 0, 0]); ctx.fill();
+  ctx.fillStyle = '#D9D6CF'; ctx.beginPath(); ctx.arc(sx + 70 * U, sy + 95 * U, 26 * U, 0, Math.PI * 2); ctx.fill();
+  text('他', sx + 112 * U, sy + 106 * U, { size: 32, weight: 700 });
+  text('3 小时前在线', sx + 112 * U, sy + 140 * U, { size: 20, weight: 400, color: C.grey });
+  // 我发的消息（右）+ 已送达
+  const bx = sx + sw - 40 * U, by = sy + 420 * U;
+  ctx.font = `500 ${30 * U}px ${SANS}`; const m1 = '今晚有空吗？想跟你说件事', mw = ctx.measureText(m1).width;
+  ctx.fillStyle = C.bubbleMe; rr(bx - mw - 48 * U, by - 54 * U, mw + 48 * U, 78 * U, 30 * U); ctx.fill();
+  text(m1, bx - 24 * U, by - 4 * U, { size: 30, weight: 500, color: '#FFFFFF', align: 'right' });
+  text('已送达 · 22:14', bx, by + 56 * U, { size: 20, weight: 400, color: C.grey, align: 'right' });
+  // 底部：空的输入框，光标在闪
+  ctx.fillStyle = '#F4F3F0'; rr(sx + 30 * U, sy + ph - 28 * U - 140 * U, sw - 60 * U, 80 * U, 40 * U); ctx.fill();
+  ctx.fillStyle = C.acc; ctx.fillRect(sx + 66 * U, sy + ph - 28 * U - 122 * U, 3 * U, 44 * U);
+  ctx.restore();
+  // 通知 toast：从顶部滑下来，却不是他
+  ctx.save(); ctx.translate(W / 2, H * 0.50); ctx.rotate(rot * 0.5);
+  ctx.shadowColor = 'rgba(0,0,0,0.12)'; ctx.shadowBlur = 40 * U; ctx.shadowOffsetY = 14 * U;
+  ctx.fillStyle = 'rgba(255,255,255,0.97)'; rr(-300 * U, -62 * U, 600 * U, 124 * U, 30 * U); ctx.fill(); ctx.shadowColor = 'transparent';
+  ctx.fillStyle = '#E9E6DF'; rr(-270 * U, -34 * U, 68 * U, 68 * U, 16 * U); ctx.fill();
+  text('外卖', -182 * U, -6 * U, { size: 26, weight: 700 }); text('您的订单已送达，请及时取餐', -182 * U, 32 * U, { size: 22, weight: 400, color: C.grey });
+  ctx.restore();
+  // 震动的弧线（只两道，强调色）
+  ctx.save(); ctx.strokeStyle = C.acc; ctx.lineWidth = 5 * U; ctx.lineCap = 'round';
+  for (const s of [-1, 1]) for (let k = 0; k < 2; k++) { ctx.beginPath(); ctx.arc(px + s * (pw / 2 + 30 * U), py - 260 * U, (30 + k * 28) * U, s > 0 ? -0.6 : Math.PI - 0.6, s > 0 ? 0.6 : Math.PI + 0.6); ctx.stroke(); }
+  ctx.restore();
+  caption('不是他。', { color: '#FFFFFF', bg: '#121212' });
+}
+
+// ── B 孔版印刷：纸 + 两个专色（Riso 红、Riso 蓝）叠印，错位、半调、颗粒 ─────
+function plate(color, draw, dx = 0, dy = 0) {
+  const o = new OffscreenCanvas(Math.round(W), Math.round(H)), c = o.getContext('2d');
+  c.translate(dx, dy); draw(c);
+  c.globalCompositeOperation = 'source-in'; c.fillStyle = color; c.fillRect(-50, -50, W + 100, H + 100);
+  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(o, 0, 0, W, H); ctx.restore();
+}
+function halftone(c, x, y, w, h, angle, k) { // 在 (x,y,w,h) 范围内画旋转网格上的圆点，k = 浓度 0..1
+  c.save(); c.translate(x + w / 2, y + h / 2); c.rotate(angle); const step = 14 * U;
+  for (let i = -w; i < w; i += step) for (let j = -h; j < h; j += step) { const r = step * 0.5 * Math.sqrt(k(i, j)); if (r > 0.6) { c.beginPath(); c.arc(i, j, r, 0, Math.PI * 2); c.fill(); } }
+  c.restore();
+}
+function dirB(t) {
+  const PAPER = '#F5F0E6', RED = '#FF665E', BLUE = '#3255A4';
+  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
+  // 纸纹
+  ctx.save(); for (let i = 0; i < 2500; i++) { ctx.fillStyle = `rgba(120,100,70,${0.03 + hash(i, 5) * 0.04})`; ctx.fillRect(hash(i, 1) * W, hash(i, 2) * H, 1.2 * U, (2 + hash(i, 3) * 6) * U); } ctx.restore();
+  const px = W * 0.5, py = H * 0.575, pw = 470 * U, ph = 860 * U;
+  // 蓝版：标题、手机轮廓和半调阴影
+  plate(BLUE, c => {
+    c.font = `900 ${104 * U}px ${SANS}`; c.fillText('发完消息，', 80 * U, 300 * U); c.fillText('你看了几次', 80 * U, 430 * U); c.fillText('手机？', 80 * U, 560 * U);
+    c.save(); c.translate(px, py); c.rotate(0.08); c.lineWidth = 10 * U; c.beginPath(); c.roundRect(-pw / 2, -ph / 2, pw, ph, 64 * U); c.stroke();
+    c.beginPath(); c.roundRect(-pw / 2 + 34 * U, -ph / 2 + 34 * U, pw - 68 * U, ph - 68 * U, 40 * U); c.clip();
+    halftone(c, -pw / 2, -ph / 2, pw, ph, 0.26, (i, j) => clamp(0.15 + (j + ph / 2) / ph * 0.55)); c.restore();
+    c.font = `500 ${28 * U}px ${SANS}`; c.fillText('人为什么会这样 · EP.02', 82 * U, 182 * U);
+  }, 0, 0);
+  // 红版：屏幕上的一块亮、震动线、关键词「几次」叠印成紫，错位 3px
+  plate(RED, c => {
+    c.font = `900 ${104 * U}px ${SANS}`; const w = c.measureText('你看了').width; c.fillText('几次', 80 * U + w, 430 * U);
+    c.save(); c.translate(px, py); c.rotate(0.08);
+    c.beginPath(); c.roundRect(-pw / 2 + 34 * U, -ph / 2 + 34 * U, pw - 68 * U, 330 * U, 40 * U); c.fill();
+    c.restore();
+    c.lineWidth = 9 * U; c.lineCap = 'round';
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(px + s * (pw / 2 + (40 + k * 34) * U), py - 300 * U); c.lineTo(px + s * (pw / 2 + (60 + k * 34) * U), py - 200 * U); c.stroke(); }
+    halftone(c, 0, H * 0.78, W, H * 0.22, 0.78, (i, j) => clamp(0.35 + j / (H * 0.4)));
+  }, 3 * U, -2 * U);
+  // 屏幕上的通知（蓝字，压在红块上变深紫）
+  plate(BLUE, c => { c.save(); c.translate(px, py); c.rotate(0.08); c.font = `900 ${46 * U}px ${SANS}`; c.fillText('外卖', -pw / 2 + 70 * U, -ph / 2 + 160 * U); c.font = `700 ${34 * U}px ${SANS}`; c.fillText('您的订单已送达', -pw / 2 + 70 * U, -ph / 2 + 220 * U); c.restore(); }, -1 * U, 1 * U);
+  // 颗粒
+  ctx.save(); for (let i = 0; i < 6000; i++) { ctx.fillStyle = `rgba(40,30,20,${hash(i, 9) * 0.06})`; ctx.fillRect(hash(i, 7) * W, hash(i, 8) * H, 1.5 * U, 1.5 * U); } ctx.restore();
+  caption('不是他。', { color: PAPER, bg: BLUE });
+}
+
+// ── C 杂志拼贴：米白底、剪下来的纸片、撕边、胶带、红色马克笔圈 ───────────
+function torn(c, x, y, w, h, seed) {
+  c.beginPath(); const n = 40;
+  for (let i = 0; i <= n; i++) c.lineTo(x + w * i / n, y + (noise1(i * 0.7, seed) - 0.5) * 12 * U);
+  for (let i = 0; i <= n; i++) c.lineTo(x + w + (noise1(i * 0.7, seed + 1) - 0.5) * 10 * U, y + h * i / n);
+  for (let i = n; i >= 0; i--) c.lineTo(x + w * i / n, y + h + (noise1(i * 0.7, seed + 2) - 0.5) * 12 * U);
+  for (let i = n; i >= 0; i--) c.lineTo(x + (noise1(i * 0.7, seed + 3) - 0.5) * 10 * U, y + h * i / n);
+  c.closePath();
+}
+function paper(x, y, w, h, rot, color, seed, drawInside) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.shadowColor = 'rgba(0,0,0,0.18)'; ctx.shadowBlur = 8 * U; ctx.shadowOffsetY = 4 * U;
+  torn(ctx, -w / 2, -h / 2, w, h, seed); ctx.fillStyle = color; ctx.fill(); ctx.shadowColor = 'transparent';
+  if (drawInside) { ctx.save(); torn(ctx, -w / 2, -h / 2, w, h, seed); ctx.clip(); drawInside(w, h); ctx.restore(); }
+  ctx.restore();
+}
+function tape(x, y, w, rot) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.fillStyle = 'rgba(240,232,200,0.78)'; ctx.beginPath();
+  const h = 46 * U; ctx.moveTo(-w / 2, -h / 2); for (let i = 0; i <= 6; i++) ctx.lineTo(-w / 2 + (i % 2 ? 6 : 0) * U, -h / 2 + h * i / 6);
+  ctx.lineTo(w / 2, h / 2); for (let i = 6; i >= 0; i--) ctx.lineTo(w / 2 - (i % 2 ? 6 : 0) * U, -h / 2 + h * i / 6); ctx.closePath(); ctx.fill(); ctx.restore(); }
+function marker(pts, color, w) { ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalAlpha = 0.9; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); ctx.restore(); }
+function dirC(t) {
+  const BG = '#F7F5F0', INK = '#161616', RED = '#E8452C', BLUE = '#2A4BD7';
+  ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
+  // 栏目小标签
+  paper(250 * U, 170 * U, 360 * U, 64 * U, -0.03, INK, 11, (w, h) => text('人为什么会这样 · 02', 0, 12 * U, { size: 28, weight: 700, color: BG, align: 'center' }));
+  // 标题：一行一张纸
+  paper(420 * U, 330 * U, 700 * U, 140 * U, 0.02, '#FFFFFF', 3, (w, h) => text('发完消息，', -w / 2 + 40 * U, 38 * U, { size: 96, weight: 900, color: INK }));
+  paper(560 * U, 480 * U, 860 * U, 150 * U, -0.025, BLUE, 5, (w, h) => text('你看了几次手机？', -w / 2 + 40 * U, 40 * U, { size: 96, weight: 900, color: '#FFFFFF' }));
+  // 聊天截图：剪下来的一块，白边，胶带贴住
+  const cx = W * 0.47, cy = H * 0.56;
+  paper(cx, cy, 640 * U, 560 * U, 0.04, '#FFFFFF', 8, (w, h) => {
+    ctx.fillStyle = '#EDEBE6'; ctx.fillRect(-w / 2 + 20 * U, -h / 2 + 20 * U, w - 40 * U, h - 40 * U);
+    text('他', -w / 2 + 60 * U, -h / 2 + 90 * U, { size: 32, weight: 700, color: INK });
+    ctx.font = `500 ${30 * U}px ${SANS}`; const m = '今晚有空吗？想跟你说件事', mw = ctx.measureText(m).width;
+    ctx.fillStyle = INK; rr(w / 2 - 60 * U - mw - 40 * U, -40 * U, mw + 40 * U, 76 * U, 26 * U); ctx.fill();
+    text(m, w / 2 - 80 * U, 10 * U, { size: 30, weight: 500, color: '#FFFFFF', align: 'right' });
+    text('已送达', w / 2 - 60 * U, 80 * U, { size: 24, weight: 500, color: '#8A8780', align: 'right' });
+    text('……', -w / 2 + 60 * U, 190 * U, { size: 40, weight: 700, color: '#B9B5AC' });
+  });
+  tape(cx - 250 * U, cy - 290 * U, 180 * U, -0.5); tape(cx + 270 * U, cy - 270 * U, 160 * U, 0.45);
+  // 红色马克笔：圈住「已送达」，画一个箭头写「没回」
+  const ex = cx + 200 * U, ey = cy + 95 * U;
+  marker(Array.from({ length: 40 }, (_, i) => { const a = i / 38 * Math.PI * 2.15; return [ex + Math.cos(a) * 95 * U, ey + Math.sin(a) * 42 * U]; }), RED, 7 * U);
+  marker([[ex + 30 * U, ey + 60 * U], [ex + 80 * U, ey + 170 * U], [ex + 60 * U, ey + 250 * U]], RED, 7 * U);
+  marker([[ex + 40 * U, ey + 220 * U], [ex + 60 * U, ey + 250 * U], [ex + 92 * U, ey + 232 * U]], RED, 7 * U);
+  paper(ex - 10 * U, ey + 300 * U, 200 * U, 90 * U, -0.08, RED, 13, (w, h) => text('没回', 0, 20 * U, { size: 50, weight: 900, color: '#FFFFFF', align: 'center' }));
+  caption('不是他。', { color: INK, bg: '#FFFFFF' });
+}
+
+window.DUR = DUR;
+window.render = t => { ctx.save(); ({ a: dirA, b: dirB, c: dirC })[DIR](t); ctx.restore(); };
+await loadFonts([`700 92px ${SANS}`, `900 92px ${SANS}`, `500 30px ${SANS}`]);
+window.render(0);
+window.READY = true;
+</script>
+</body>
+</html>
