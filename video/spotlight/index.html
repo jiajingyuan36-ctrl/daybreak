@@ -58,7 +58,7 @@ function captions(t) {
   for (let i = 0; i < L.length; i++) {
     const l = L[i], next = L[i + 1], end = next ? next.t0 - 0.05 : T.card;
     if (t < l.t0 - 0.05 || t > end) continue;
-    const chunks = l.text.match(/(\{a:[^}]*\}|[^，。：？{])+[，。：？]?/g);
+    const chunks = l.text.match(/(\{a:[^}]*\}|[^，。：？{|])+[，。：？|]?/g).map(c => c.replace('|', ''));
     const len = c => c.replace(/\{a:|\}|[，。：？]/g, '').length;
     const total = chunks.reduce((a, c) => a + len(c), 0);
     let acc = l.t0;

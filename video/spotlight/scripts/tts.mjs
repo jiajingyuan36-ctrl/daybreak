@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { LINES, VOICE } from '../script.mjs';
 const SPEED = 1.05, LEAD = 0.35;   // 片头先留 0.35 秒（第 0 帧先有画面和心跳）
 mkdirSync('audio/vo', { recursive: true });
-const plain = s => s.replace(/\{a:([^}]*)\}/g, '$1');
+const plain = s => s.replace(/\{a:([^}]*)\}/g, '$1').replace(/\|/g, '');
 const dur = f => +execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString().trim();
 const out = []; let t = LEAD;
 for (const [i, l] of LINES.entries()) {
