@@ -31,6 +31,8 @@ function Batch() {
 }
 
 // 一条折线按亮度描出来：亮的地方粗、实；暗的地方细、淡，直到消失。两端收尖。
+// 测试用：?lw=2 把所有线宽乘 2（排查海螺在 768P 下丢线的问题）
+const LW = +(typeof location !== 'undefined' && new URLSearchParams(location.search).get('lw')) || 1;
 function strokeLit(B, pts, light, { wMin = 0.35, wMax = 1.5, rgb = INK_COLD, taper = true, ambient = 0 } = {}) {
   const n = pts.length / 2;
   for (let i = 0; i < n - 1; i++) {
@@ -38,7 +40,7 @@ function strokeLit(B, pts, light, { wMin = 0.35, wMax = 1.5, rgb = INK_COLD, tap
     let L = Math.max(ambient, light((x1 + x2) / 2, (y1 + y2) / 2));
     if (taper) { const u = (i + 0.5) / (n - 1); L *= Math.min(1, Math.sin(Math.PI * u) * 1.6); }
     if (L < 0.05) continue;
-    B.seg(x1, y1, x2, y2, lerp(wMin, wMax, clamp(L)), clamp(L * 1.8), rgb);
+    B.seg(x1, y1, x2, y2, lerp(wMin, wMax, clamp(L)) * LW, clamp(L * 1.8), rgb);
   }
 }
 
