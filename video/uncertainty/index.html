@@ -46,19 +46,41 @@ function stage(t) {
   const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.8); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(50,35,20,0.16)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 }
 
+// ── 毛玻璃：把身后已经画好的画面取一块、虚化，再盖一层色 ───────────────
+function glass(x, y, w, h, r, { tint = 'rgba(255,255,255,0.62)', blur = 22, stroke = 'rgba(255,255,255,0.7)' } = {}) {
+  ctx.save(); rr(x, y, w, h, r); ctx.clip();
+  const m = ctx.getTransform(), pts = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([a, b]) => [m.a * a + m.c * b + m.e, m.b * a + m.d * b + m.f]);
+  const pad = blur * 3 * m.a, x0 = Math.max(0, Math.min(...pts.map(p => p[0])) - pad), y0 = Math.max(0, Math.min(...pts.map(p => p[1])) - pad);
+  const x1 = Math.min(ctx.canvas.width, Math.max(...pts.map(p => p[0])) + pad), y1 = Math.min(ctx.canvas.height, Math.max(...pts.map(p => p[1])) + pad);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.filter = `blur(${blur * m.a}px) saturate(1.4)`;
+  if (x1 > x0 && y1 > y0) ctx.drawImage(ctx.canvas, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0); ctx.restore();
+  ctx.fillStyle = tint; ctx.fillRect(x, y, w, h);
+  ctx.restore();
+  ctx.save(); ctx.strokeStyle = stroke; ctx.lineWidth = 1.2 * U; rr(x + 0.5, y + 0.5, w - 1, h - 1, r); ctx.stroke(); ctx.restore();
+}
+function statusBar(sw) {
+  ctx.save(); ctx.fillStyle = '#0B0B0B'; rr(sw / 2 - 62 * U, 16 * U, 124 * U, 36 * U, 18 * U); ctx.fill();
+  ctx.font = `700 ${22 * U}px ${SANS}`; ctx.fillStyle = C.ink; ctx.textBaseline = 'middle'; ctx.fillText('22:14', 46 * U, 35 * U);
+  for (let i = 0; i < 4; i++) { ctx.fillRect(sw - 150 * U + i * 9 * U, 42 * U - (6 + i * 4) * U, 6 * U, (6 + i * 4) * U); }
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6 * U; rr(sw - 98 * U, 26 * U, 44 * U, 20 * U, 6 * U); ctx.stroke(); ctx.fillRect(sw - 95 * U, 29 * U, 26 * U, 14 * U); ctx.fillRect(sw - 52 * U, 32 * U, 3 * U, 8 * U);
+  ctx.restore();
+}
+
 // ── 基础图元 ─────────────────────────────────────────────
 const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, Math.max(0.01, h), r); };
 function txt(s, x, y, { size = 40, weight = 700, color = C.ink, align = 'left', alpha = 1, base = 'alphabetic' } = {}) {
-  if (alpha <= 0.01) return 0; ctx.save(); ctx.globalAlpha *= alpha; ctx.font = `${weight} ${size * U}px ${SANS}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = base; ctx.fillText(s, x, y);
+  if (alpha <= 0.01) return 0; ctx.save(); ctx.globalAlpha *= alpha; ctx.font = `${weight} ${size * U}px ${SANS}`; ctx.letterSpacing = size >= 80 ? `${-0.025 * size * U}px` : '0px'; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = base; ctx.fillText(s, x, y);
   const w = ctx.measureText(s).width; ctx.restore(); return w;
 }
-const tw = (s, size, weight = 700) => { ctx.save(); ctx.font = `${weight} ${size * U}px ${SANS}`; const w = ctx.measureText(s).width; ctx.restore(); return w; };
+const tw = (s, size, weight = 700) => { ctx.save(); ctx.font = `${weight} ${size * U}px ${SANS}`; ctx.letterSpacing = size >= 80 ? `${-0.025 * size * U}px` : '0px'; const w = ctx.measureText(s).width; ctx.restore(); return w; };
 function card(x, y, w, h, r = 36, { lift = 1, fill = C.card } = {}) {
   ctx.save();
   // 外圈的柔光阴影（被窗光照出来的，偏暖）
-  ctx.shadowColor = `rgba(60,40,20,${0.13 * lift})`; ctx.shadowBlur = 80 * U * lift; ctx.shadowOffsetY = 34 * U * lift; ctx.fillStyle = fill; rr(x, y, w, h, r * U); ctx.fill();
+  ctx.fillStyle = fill; rr(x, y, w, h, r * U);
+  ctx.shadowColor = `rgba(60,40,20,${0.12 * lift})`; ctx.shadowBlur = 110 * U * lift; ctx.shadowOffsetY = 50 * U * lift; ctx.fill();
+  ctx.shadowColor = `rgba(50,32,14,${0.12 * lift})`; ctx.shadowBlur = 34 * U * lift; ctx.shadowOffsetY = 14 * U * lift; ctx.fill();
   // 贴地的实影
-  ctx.shadowColor = `rgba(40,25,10,${0.18 * lift})`; ctx.shadowBlur = 6 * U; ctx.shadowOffsetY = 3 * U; ctx.fill();
+  ctx.shadowColor = `rgba(40,25,10,${0.22 * lift})`; ctx.shadowBlur = 5 * U; ctx.shadowOffsetY = 2.5 * U; ctx.fill();
   ctx.shadowColor = 'transparent';
   if (fill === C.card) { const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#FFFFFF'); g.addColorStop(1, '#F8F6F2'); ctx.fillStyle = g; rr(x, y, w, h, r * U); ctx.fill(); }
   // 顶边一条高光
@@ -66,7 +88,7 @@ function card(x, y, w, h, r = 36, { lift = 1, fill = C.card } = {}) {
   ctx.strokeStyle = 'rgba(0,0,0,0.05)'; ctx.lineWidth = 1 * U; rr(x, y, w, h, r * U); ctx.stroke();
   ctx.restore();
 }
-const inn = (t, t0, d = 0.35) => clamp(spring(t - t0, { freq: 2.6, damp: 0.72 }));
+const inn = (t, t0, d = 0.35) => clamp(spring(t - t0, { freq: 1.9, damp: 0.88 }));
 const out = (t, t1, d = 0.2) => 1 - ease.inCubic(seg(t, t1, t1 + d));
 
 // 光标：箭头，按下缩小并出一个扩散圆环
@@ -82,24 +104,28 @@ function cursor(x, y, down = 0, ring = -1) {
 // 手机：face = cos(翻面角)，<0 看到背面；screen(w,h) 在屏幕坐标里画内容（原点在屏幕左上）
 function phone(x, y, w, h, rot, face, screen, { lift = 1 } = {}) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(Math.max(0.02, Math.abs(face)), 1);
-  ctx.shadowColor = `rgba(0,0,0,${0.16 * lift})`; ctx.shadowBlur = 70 * U * lift; ctx.shadowOffsetY = 30 * U * lift;
-  ctx.fillStyle = '#1A1A1A'; rr(-w / 2, -h / 2, w, h, 70 * U); ctx.fill(); ctx.shadowColor = 'transparent';
+  ctx.fillStyle = '#1A1A1A'; rr(-w / 2, -h / 2, w, h, 70 * U);
+  ctx.shadowColor = `rgba(50,30,10,${0.2 * lift})`; ctx.shadowBlur = 120 * U * lift; ctx.shadowOffsetY = 60 * U * lift; ctx.fill();
+  ctx.shadowColor = `rgba(40,25,10,${0.18 * lift})`; ctx.shadowBlur = 30 * U; ctx.shadowOffsetY = 14 * U * lift; ctx.fill();
+  ctx.shadowColor = 'rgba(30,20,10,0.35)'; ctx.shadowBlur = 5 * U; ctx.shadowOffsetY = 3 * U; ctx.fill(); ctx.shadowColor = 'transparent';
+  // 侧边按键
+  ctx.fillStyle = '#2A2A2A'; rr(w / 2 - 1 * U, -h * 0.22, 6 * U, 130 * U, 3 * U); ctx.fill(); rr(-w / 2 - 5 * U, -h * 0.28, 6 * U, 70 * U, 3 * U); ctx.fill(); rr(-w / 2 - 5 * U, -h * 0.18, 6 * U, 70 * U, 3 * U); ctx.fill();
   { const eg = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); eg.addColorStop(0, 'rgba(255,255,255,0.35)'); eg.addColorStop(0.5, 'rgba(255,255,255,0.05)'); eg.addColorStop(1, 'rgba(255,255,255,0.25)'); ctx.strokeStyle = eg; ctx.lineWidth = 3 * U; rr(-w / 2 + 1.5 * U, -h / 2 + 1.5 * U, w - 3 * U, h - 3 * U, 69 * U); ctx.stroke(); }
   if (face < 0) { // 背面：镜头模组 + 一点高光
     ctx.fillStyle = '#262626'; rr(-w / 2 + 40 * U, -h / 2 + 40 * U, 170 * U, 170 * U, 40 * U); ctx.fill();
     ctx.fillStyle = '#0D0D0D'; for (const [cx, cy] of [[85, 85], [165, 85], [85, 165]]) { ctx.beginPath(); ctx.arc(-w / 2 + cx * U, -h / 2 + cy * U, 28 * U, 0, Math.PI * 2); ctx.fill(); }
   } else {
     ctx.fillStyle = C.card; rr(-w / 2 + 14 * U, -h / 2 + 14 * U, w - 28 * U, h - 28 * U, 58 * U); ctx.fill();
-    ctx.save(); rr(-w / 2 + 14 * U, -h / 2 + 14 * U, w - 28 * U, h - 28 * U, 58 * U); ctx.clip(); ctx.translate(-w / 2 + 14 * U, -h / 2 + 14 * U); screen && screen(w - 28 * U, h - 28 * U);
+    ctx.save(); rr(-w / 2 + 14 * U, -h / 2 + 14 * U, w - 28 * U, h - 28 * U, 58 * U); ctx.clip(); ctx.translate(-w / 2 + 14 * U, -h / 2 + 14 * U); screen && screen(w - 28 * U, h - 28 * U); statusBar(w - 28 * U);
     const gl = ctx.createLinearGradient(0, 0, w, h * 0.6); gl.addColorStop(0, 'rgba(255,255,255,0)'); gl.addColorStop(0.42, 'rgba(255,255,255,0)'); gl.addColorStop(0.5, 'rgba(255,255,255,0.22)'); gl.addColorStop(0.62, 'rgba(255,255,255,0)'); ctx.fillStyle = gl; ctx.fillRect(0, 0, w, h); ctx.restore();
   }
   ctx.restore();
 }
 // 聊天界面（手机屏幕里）
 function chat(t, sw, sh, o = {}) {
-  ctx.fillStyle = C.soft; rr(0, 0, sw, 150 * U, [58 * U, 58 * U, 0, 0]); ctx.fill();
-  ctx.fillStyle = '#D9D6CF'; ctx.beginPath(); ctx.arc(70 * U, 95 * U, 26 * U, 0, Math.PI * 2); ctx.fill();
-  txt('他', 112 * U, 106 * U, { size: 32 }); txt('3 小时前在线', 112 * U, 140 * U, { size: 20, weight: 400, color: C.grey });
+  ctx.fillStyle = C.soft; rr(0, 0, sw, 180 * U, [58 * U, 58 * U, 0, 0]); ctx.fill(); ctx.fillStyle = C.line; ctx.fillRect(0, 180 * U, sw, 1 * U);
+  ctx.fillStyle = '#D9D6CF'; ctx.beginPath(); ctx.arc(70 * U, 125 * U, 26 * U, 0, Math.PI * 2); ctx.fill();
+  txt('他', 112 * U, 134 * U, { size: 32 }); txt('3 小时前在线', 112 * U, 166 * U, { size: 20, weight: 400, color: C.grey });
   bubble(sw - 40 * U, 420 * U, 1, o.status ?? '已送达 · 22:14');
   if (o.typing > 0) { const k = o.typing; ctx.save(); ctx.globalAlpha = k; ctx.fillStyle = C.soft; rr(40 * U, 520 * U, 130 * U, 64 * U, 30 * U); ctx.fill();
     for (let i = 0; i < 3; i++) { ctx.fillStyle = C.grey; ctx.globalAlpha = k * (0.4 + 0.6 * Math.max(0, Math.sin(t * 9 - i * 0.9))); ctx.beginPath(); ctx.arc((72 + i * 32) * U, 552 * U, 9 * U, 0, Math.PI * 2); ctx.fill(); }
@@ -118,14 +144,16 @@ function bubble(rightX, y, a = 1, status = null) {
 function toast(cx, cy, title, body, k, rot = 0) {
   if (k <= 0.01) return; ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot); ctx.globalAlpha = clamp(k * 1.5);
   ctx.shadowColor = 'rgba(0,0,0,0.13)'; ctx.shadowBlur = 40 * U; ctx.shadowOffsetY = 14 * U;
-  ctx.fillStyle = 'rgba(255,255,255,0.98)'; const w = Math.max(600 * U, tw(body, 22, 400) + 220 * U); rr(-w / 2, -62 * U, w, 124 * U, 30 * U); ctx.fill(); ctx.shadowColor = 'transparent';
+  const w = Math.max(600 * U, tw(body, 22, 400) + 220 * U); ctx.fillStyle = 'rgba(255,255,255,0.2)'; rr(-w / 2, -62 * U, w, 124 * U, 30 * U); ctx.fill(); ctx.shadowColor = 'transparent';
+  glass(-w / 2, -62 * U, w, 124 * U, 30 * U, { tint: 'rgba(250,248,244,0.6)' }); if (k < 0.98) ctx.filter = `blur(${(1 - k) * 10 * U}px)`;
   ctx.fillStyle = '#E9E6DF'; rr(-w / 2 + 30 * U, -34 * U, 68 * U, 68 * U, 16 * U); ctx.fill();
   txt(title, -w / 2 + 118 * U, -6 * U, { size: 26 }); txt(body, -w / 2 + 118 * U, 32 * U, { size: 22, weight: 400, color: C.grey });
   ctx.restore();
 }
 function chip(cx, cy, s, { k = 1, fill = C.ink, color = '#fff', size = 30 } = {}) {
   if (k <= 0.01) return; const w = tw(s, size, 700) + 44 * U, h = size * U * 1.9;
-  ctx.save(); ctx.translate(cx, cy); ctx.scale(k, k); ctx.fillStyle = fill; rr(-w / 2, -h / 2, w, h, h / 2); ctx.fill();
+  ctx.save(); ctx.translate(cx, cy); const kk = 0.9 + 0.1 * k; ctx.scale(kk, kk); ctx.globalAlpha *= clamp(k * 1.4); if (k < 0.98) ctx.filter = `blur(${(1 - k) * 10 * U}px)`;
+  ctx.shadowColor = 'rgba(40,25,10,0.18)'; ctx.shadowBlur = 16 * U; ctx.shadowOffsetY = 6 * U; ctx.fillStyle = fill; rr(-w / 2, -h / 2, w, h, h / 2); ctx.fill(); ctx.shadowColor = 'transparent';
   txt(s, 0, 0, { size, color, align: 'center', base: 'middle' }); ctx.restore();
 }
 // 石头：噪声勾出来的一块灰
@@ -176,7 +204,7 @@ function drawCap(s, a) {
   for (let i = 0; i < s.length; i++) { const ch = s[i]; if (ch === '{') { if (buf) parts.push([buf, k]); buf = ''; k = 1; i += 2; continue; } if (ch === '}') { parts.push([buf, k]); buf = ''; k = null; continue; } buf += ch; }
   if (buf) parts.push([buf, k]);
   const size = 48, w = parts.reduce((m, [p]) => m + tw(p, size, 500), 0), y = H * 0.905;
-  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = C.ink; rr((W - w) / 2 - 26 * U, y - 44 * U, w + 52 * U, 68 * U, 12 * U); ctx.fill();
+  ctx.save(); ctx.globalAlpha = a; glass((W - w) / 2 - 30 * U, y - 48 * U, w + 60 * U, 76 * U, 22 * U, { tint: 'rgba(22,20,18,0.62)', stroke: 'rgba(255,255,255,0.14)' });
   let x = (W - w) / 2; for (const [p, kk] of parts) { x += txt(p, x, y, { size, weight: 500, color: kk ? C.acc : '#fff' }); } ctx.restore();
 }
 
@@ -202,7 +230,7 @@ function sHook(t) {
   ctx.save();
   // 「没回」那段：镜头推到「已送达」
   // 急推：焦点从画面中心挪到「已送达」
-  const z = 1 + 0.6 * zoomPush + 0.1 * pulse(t, L[1].t0, 0.25), fx = lerp(W / 2, PX + 170 * U, zoomPush), fy = lerp(H / 2, PY, zoomPush);
+  const z = 1 + 0.6 * zoomPush + 0.1 * pulse(t, L[1].t0, 0.25), fx = lerp(W / 2, PX + 70 * U, zoomPush), fy = lerp(H / 2, PY, zoomPush);
   ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-fx, -fy);
   phone(PX + jx, PY + jy, PW, PH, rot, face, (sw, sh) => chat(t, sw, sh, { typing: clamp(seg(t, at(2, 0.3), at(2, 0.4))) * out(t, at(2, 0.75)) }), { lift: 1 + buzz });
   ctx.restore();
@@ -312,7 +340,7 @@ function sYou(t) {
     // 会回 / 不会回：指示条来回甩，越来越快
     const sk = inn(t, L[11].t0) ;
     if (sk > 0.01) { const sx = W / 2 - 300 * U, sy = H * 0.56, sw = 600 * U;
-      ctx.save(); ctx.globalAlpha = sk; ctx.fillStyle = '#E4E1DA'; rr(sx, sy, sw, 96 * U, 48 * U); ctx.fill();
+      ctx.save(); ctx.globalAlpha = sk; glass(sx, sy, sw, 96 * U, 48 * U, { tint: 'rgba(225,221,213,0.55)' });
       const keys = []; let tt = L[11].t0 + 0.3, iv = 0.55, side = 0; while (tt < T.phoneBack) { keys.push([tt, side]); side = 1 - side; tt += iv; iv = Math.max(0.12, iv * 0.8); }
       const lead = springTo(t, keys.map(([a, v]) => [a, v, { freq: 4, damp: 0.75 }])), trail = springTo(t, keys.map(([a, v]) => [a, v, { freq: 2.4, damp: 0.8 }]));
       const l = Math.min(lead, trail), r = Math.max(lead, trail);
@@ -398,6 +426,7 @@ window.render = t => {
   ctx.translate(W / 2 + sx + bx, H / 2 + sy + by); ctx.rotate(sr + br); ctx.translate(-W / 2, -H / 2);
   for (const [a, b, f] of SC) if (t >= a - 0.6 && t < b + 0.3) f(t);
   ctx.restore();
+  ctx.save(); ctx.globalAlpha = 0.07; ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(BLINDS, -W * 0.3 + Math.sin(t * 0.08) * 40 * U + t * 2 * U, -H * 0.3 + t * 1.2 * U, W * 1.6, H * 1.6); ctx.restore();
   captions(t);
 };
 await loadFonts([`700 92px ${SANS}`, `900 92px ${SANS}`, `500 30px ${SANS}`, `400 22px ${SANS}`]);
