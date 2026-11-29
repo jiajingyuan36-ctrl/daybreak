@@ -3,3 +3,5 @@ audio/*.wav
 out/seg_*.mp4
 qa/stills/t_*.png
 qa/check/
+out/*.mp4
+audio/final_lufs.wav
