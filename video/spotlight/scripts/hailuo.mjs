@@ -1,4 +1,5 @@
 // 海螺图生视频：node scripts/hailuo.mjs <首帧图> <提示词文件> <输出 mp4> [模型]
+// 运行时要走环境代理：NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node scripts/hailuo.mjs …
 // Key 由环境的网络代理注入（请求头里的 Bearer 只是占位），这里不读也不打印任何密钥。
 import { readFileSync, writeFileSync } from 'node:fs';
 const [img, promptFile, out, model = 'MiniMax-Hailuo-2.3'] = process.argv.slice(2);
