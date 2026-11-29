@@ -1,0 +1,4 @@
+audio/*.wav
+audio/vo/
+out/
+qa/stills/t_*.png
