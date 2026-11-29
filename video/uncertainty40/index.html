@@ -299,9 +299,9 @@ function sExp(t) {
       txt(lab, 0, 100 * U, { size: 40, align: 'center' }); if (i) txt('一半一半', 0, 160 * U, { size: 40, align: 'center' });
       txt('有蛇 : 没蛇', 0, -150 * U, { size: 24, weight: 500, color: C.grey, align: 'center' });
       ctx.restore(); });
-    txt('哪种更紧张？', W / 2, H * 0.26, { size: 64, align: 'center', alpha: ck * (1 - ans) });
+    txt('哪种更紧张？', W / 2, H * 0.26, { size: 64, align: 'center', alpha: ck * clamp(1 - ans * 2.5) });
     chip(W * 0.72, H * 0.45 + 310 * U, '更紧张', { k: ans * ck, fill: C.acc, size: 40 });
-    txt('拿不准', W / 2, H * 0.26, { size: 80, weight: 900, align: 'center', color: C.acc, alpha: ck * ans });
+    txt('拿不准', W / 2, H * 0.26, { size: 80, weight: 900, align: 'center', color: C.acc, alpha: ck * clamp((ans - 0.45) / 0.55) });
   }
 }
 // 桥：右边那张卡变形成消息气泡，镜头停在「已送达」
