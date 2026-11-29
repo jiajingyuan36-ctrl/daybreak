@@ -259,7 +259,7 @@ export function drawMacro(ctx, W, H, o = {}) {
   }
   B.flush(ctx);
   ctx.save(); ctx.beginPath(); ctx.moveTo(cardEdge(-300), -300); for (let y = -300; y <= H + 300; y += 20) ctx.lineTo(cardEdge(y), y); ctx.lineTo(W * 3, H + 300); ctx.lineTo(W * 3, -300); ctx.closePath();
-  ctx.fillStyle = '#0B0B0C'; ctx.fill(); ctx.clip();
+  ctx.fillStyle = '#111113'; ctx.fill(); ctx.clip();
   for (let d = -H - 300; d < W + H + 300; d += 15) { B.seg(d, -300, d + H + 600, H + 300, 0.6, 0.13, INK); }
   for (let i = 0; i < 900; i++) { const x = W * 0.3 + hash(i, 61) * W, y = hash(i, 62) * H, a = hash(i, 63) * 6.28, l = 3 + hash(i, 64) * 9; B.seg(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l, 0.5, 0.16, INK); }
   B.flush(ctx); ctx.restore();
@@ -284,7 +284,7 @@ export function drawShirt(ctx, cx, cy, sc, reveal = 1, medalGain = 1) {
   // 袖子上横向的褶
   for (const side of [-1, 1]) for (let j = 0; j < 8; j++) strokeLit(B, poly(10, v => [cx + side * (0.44 + v * 0.2) * sc, cy + (-0.42 + j * 0.035 + v * 0.22) * sc]), key, { wMin: 0.25, wMax: 0.8, rgb: INK, reveal, gain: 0.55 });
   B.flush(ctx);
-  ctx.save(); ctx.fillStyle = '#0A0A0B'; ctx.beginPath(); ctx.arc(cx, cy - 0.12 * sc, 0.2 * sc, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  ctx.save(); ctx.fillStyle = '#111113'; ctx.beginPath(); ctx.arc(cx, cy - 0.12 * sc, 0.2 * sc, 0, Math.PI * 2); ctx.fill(); ctx.restore();
   medallion(B, cx, cy - 0.12 * sc, 0.19 * sc, { reveal: clamp(reveal * 1.5 - 0.5), rgb: INK_WARM, gain: medalGain });
   B.flush(ctx);
   return { mx: cx, my: cy - 0.12 * sc, mr: 0.19 * sc };

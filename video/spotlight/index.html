@@ -7,7 +7,7 @@
   @font-face { font-family: "DSerif1"; src: url(fonts/serif-sc-core.woff2) format("woff2"); }
   @font-face { font-family: "DSerif2"; src: url(fonts/serif-sc-extra.woff2) format("woff2"); }
   @font-face { font-family: "DSans"; src: url(fonts/SourceHanSansCN.woff2) format("woff2"); }
-  html, body { margin: 0; background: #0A0A0B; overflow: hidden; }
+  html, body { margin: 0; background: #111113; overflow: hidden; }
   canvas { display: block; }
 </style>
 </head>
@@ -122,7 +122,7 @@ function sHookRoom(t) {
 }
 // 3 实验图版
 function sPlate(t) {
-  const k = seg(t, T.shirtReveal[0] - 0.3, T.shirtReveal[1] + 0.6);
+  const k = seg(t, T.plate + 0.1, T.plate + 3.2);
   const sc = 760 * U, cx = W / 2, cy = H * 0.47 + (1 - glide(seg(t, T.plate, T.plate + 0.8))) * 40 * U;
   const m = drawShirt(ctx, cx, cy, sc, ease.inOutSine(k), 1);
   const ta = clamp(seg(t, T.plate, T.plate + 0.5)) * (1 - seg(t, T.intoRoom - 0.4, T.intoRoom));
@@ -149,7 +149,7 @@ function sCount(t) {
   });
   const bk = glide(seg(t, T.bars, T.bars + 0.6)), bx = W * 0.58, by = H * 0.30;
   if (bk > 0) {
-    ctx.save(); ctx.fillStyle = `rgba(10,10,11,${0.85 * bk})`; ctx.fillRect(bx - 50 * U, by - 300 * U, 420 * U, 400 * U); ctx.restore();
+    ctx.save(); ctx.fillStyle = `rgba(17,17,19,${0.85 * bk})`; ctx.fillRect(bx - 50 * U, by - 300 * U, 420 * U, 400 * U); ctx.restore();
     hatchBar(ctx, bx, by, 110 * U, 260 * U, bk); hatchBar(ctx, bx + 200 * U, by, 110 * U, 130 * U, bk, AMBER_RGB);
     smallText('他猜', bx + 55 * U, by + 34 * U, { size: 26, alpha: 0.85 * bk }); smallText('约一半', bx + 55 * U, by + 68 * U, { size: 24, alpha: 0.7 * bk });
     smallText('实际', bx + 255 * U, by + 34 * U, { size: 26, alpha: 0.85 * bk, color: AMBER_RGB }); smallText('约四分之一', bx + 255 * U, by + 68 * U, { size: 24, alpha: 0.7 * bk, color: AMBER_RGB });
@@ -159,10 +159,10 @@ function sCount(t) {
 }
 // 5 聚光灯效应
 function sName(t) {
-  const dk = ease.inOutSine(seg(t, T.dark, T.dark + 1.6)), cone = ease.outCubic(seg(t, T.title - 0.4, T.title + 0.5));
+  const dk = ease.inOutSine(seg(t, T.dark, T.dark + 1.6)), cone = 0.45 * ease.inOutSine(seg(t, T.dark + 0.2, T.title - 0.3)) + 0.55 * ease.outCubic(seg(t, T.title - 0.4, T.title + 0.5));
   const sway = Math.sin((t - T.chase[0]) * 1.3) * 0.06 * seg(t, T.chase[0], T.chase[0] + 1);
-  drawRoom(ctx, ROOM, { zoom: 1.08 + 0.06 * seg(t, T.dark, T.whyMacro), cx: ROOM.her.x, cy: ROOM.her.y + 20 * U, phone: 1 - dk * 0.92, amb: 0.06 * (1 - dk), cone, coneW: 1 + sway, her: { warm: 0.45 + 0.6 * cone } });
-  ctx.fillStyle = `rgba(10,10,11,${0.2 * dk})`; ctx.fillRect(-50, -50, W + 100, H + 100);
+  drawRoom(ctx, ROOM, { zoom: 1.08 + 0.06 * seg(t, T.dark, T.whyMacro), cx: ROOM.her.x, cy: ROOM.her.y + 20 * U, phone: 1 - dk * 0.75, amb: 0.06 * (1 - dk), cone, coneW: 1 + sway, her: { warm: 0.45 + 0.6 * cone } });
+  ctx.fillStyle = `rgba(17,17,19,${0.2 * dk})`; ctx.fillRect(-50, -50, W + 100, H + 100);
   vignette();
 }
 // 6 为什么：轮廓扩大，再收回一点
@@ -193,13 +193,13 @@ function glyphShirt(B, x, y, s, k, sc) {
 }
 function sAsk(t) {
   const push = ease.inOutSine(seg(t, T.sharp, T.sig[0]));
-  const r = drawRoom(ctx, ROOM, { zoom: 1.0 + 0.12 * push, phone: 1 - 0.55 * push, her: { warm: 0.35 } });
+  const r = drawRoom(ctx, ROOM, { zoom: 1.0 + 0.12 * push, phone: 1 - 0.3 * push, her: { warm: 0.35 + 0.2 * push } });
   const byId = new Map(r.heads.map(h => [h.id, h])), B = Batch();
   const g1 = byId.get(CROWD[3].id), g2 = byId.get(CROWD[9].id), sc = ease.inCubic(seg(t, T.forget, T.forget + 1.4));
   if (g1) glyphBubble(B, g1.x, g1.y - g1.r * 3.2, Math.max(1, g1.r / 25), clamp(seg(t, T.glyph1, T.glyph1 + 0.4)), sc);
   if (g2) glyphShirt(B, g2.x, g2.y - g2.r * 3.4, Math.max(1, g2.r / 25), clamp(seg(t, T.glyph2, T.glyph2 + 0.4)), sc);
   B.flush(ctx);
-  ctx.fillStyle = `rgba(10,10,11,${0.35 * push})`; ctx.fillRect(-50, -50, W + 100, H + 100);
+  ctx.fillStyle = `rgba(17,17,19,${0.15 * push})`; ctx.fillRect(-50, -50, W + 100, H + 100);
   vignette();
 }
 // 8 记忆点
@@ -218,7 +218,7 @@ function sSig(t) {
 // 9 结尾
 function sEnd(t) {
   const up = ease.inOutCubic(seg(t, ...T.lift)), dim = ease.inOutSine(seg(t, T.last, T.last + 2.2)), card = seg(t, T.card, T.card + 0.8);
-  const r = drawRoom(ctx, ROOM, { zoom: 1.0 + 0.1 * dim, cx: ROOM.her.x, cy: lerp(H / 2, ROOM.her.y, dim), phone: 1 - dim * 0.9, amb: 0.04 * (1 - dim), her: { warm: 0.4 + 0.3 * up, headUp: up } });
+  const r = drawRoom(ctx, ROOM, { zoom: 1.0 + 0.1 * dim, cx: ROOM.her.x, cy: lerp(H / 2, ROOM.her.y, dim), phone: 1 - dim * 0.6, amb: 0.04 * (1 - dim), her: { warm: 0.4 + 0.3 * up, headUp: up } });
   if (t > T.scan[0] && t < T.scan[1] + 0.3) {
     const u = seg(t, T.scan[0], T.scan[1]), list = r.heads.filter(h => h.row >= 4).sort((a, b) => a.x - b.x);
     const h = list[Math.min(list.length - 1, Math.floor(u * list.length))];
@@ -226,7 +226,7 @@ function sEnd(t) {
   }
   const z = seg(t, T.zero, T.zero + 0.3) * (1 - dim);
   smallText('看你的', W - 120 * U, H * 0.135, { size: 24, alpha: 0.6 * z }); smallText('0', W - 120 * U, H * 0.135 + 60 * U, { size: 72, alpha: 0.95 * z, font: SERIF, color: AMBER_RGB });
-  ctx.fillStyle = `rgba(10,10,11,${Math.min(0.92, 0.55 * dim + 0.45 * card)})`; ctx.fillRect(-50, -50, W + 100, H + 100);
+  ctx.fillStyle = `rgba(17,17,19,${Math.min(0.7, 0.35 * dim + 0.35 * card)})`; ctx.fillRect(-50, -50, W + 100, H + 100);
   if (r.her && dim > 0) { const rr = lerp(160, 7, ease.inOutCubic(seg(t, T.last + 0.6, T.last + 2.6))) * U;
     ctx.save(); ctx.strokeStyle = `rgba(${AMBER_RGB},${0.9 * dim * (1 - card)})`; ctx.lineWidth = 1.6 * U; ctx.beginPath(); ctx.ellipse(r.her.sx, r.her.sy, rr, rr, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = `rgba(${AMBER_RGB},${dim * (1 - card)})`; ctx.beginPath(); ctx.arc(r.her.sx, r.her.sy, 5 * U, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
@@ -243,7 +243,7 @@ const SMALL = HEARTBEATS.filter(b => b < T.stop);
 window.DUR = DUR;
 window.render = t => {
   ctx.save();
-  ctx.fillStyle = '#0A0A0B'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#111113'; ctx.fillRect(0, 0, W, H);
   const [hx, hy] = shake(t, SMALL, 7 * U, 0.2, 3);
   const [bx, by] = shake(t, BIG, 16 * U, 0.28, 5);
   ctx.translate(hx + bx, hy + by);
