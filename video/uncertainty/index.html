@@ -332,7 +332,7 @@ function sYou(t) {
   const m = glide(seg(t, T.morph, T.morph + 0.8));
   const mw = tw(MSG, 30, 500) + 48 * U;
   if (t < T.phoneBack) {
-    ctx.save(); ctx.translate(W / 2, H * 0.5); ctx.scale(1.55, 1.55); ctx.translate(-W / 2, -H * 0.5);
+    ctx.save(); ctx.translate(W / 2, H * 0.6); ctx.scale(1.45, 1.45); ctx.translate(-W / 2, -H * 0.5);
     const bx = lerp(W / 2 - 200 * U, W / 2 - mw / 2, m), by = lerp(H * 0.42 - 200 * U, H * 0.45 - 54 * U, m), bw = lerp(400 * U, mw, m), bh = lerp(400 * U, 78 * U, m);
     ctx.save(); ctx.globalAlpha = inn(t, T.youIn); card(bx, by, bw, bh, lerp(40, 30, m), { fill: mix(C.card, C.ink, m) }); ctx.restore();
     if (m < 0.6) { ctx.save(); ctx.globalAlpha = (1 - m / 0.6) * inn(t, T.youIn); rock(W / 2, H * 0.42 + 20 * U, 110 * U * (1 - m), 4); ctx.restore(); }
