@@ -16,6 +16,7 @@
 // 消息发出去以后，为什么忍不住反复看手机 · 成片（风格 A：极简界面，夸张版）。分镜见 content-kit/ep-uncertainty/分镜.md
 // 画面只由 t 决定。时间全部来自 timeline.js（由配音真实时间推出）。
 import { DUR, L, T, FLIPS, SHAKES, BIG } from './timeline.js';
+import { loadImage } from './motion.js';
 import { seg, lerp, clamp, ease, glide, snap, spring, springTo, tween, pulse, shake, hash, noise1, mix, stageSize, setupCanvas, loadFonts } from './motion.js';
 
 const { W, H } = stageSize();
@@ -402,8 +403,10 @@ function sEnd(t) {
   const k = inn(t, T.endIn); const cy = H * 0.45;
   ctx.save(); ctx.globalAlpha = k; ctx.translate(0, (1 - k) * 80 * U);
   card(120 * U, cy - 260 * U, W - 240 * U, 520 * U, 48);
-  ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(W / 2, cy - 120 * U, 80 * U, 0, Math.PI * 2); ctx.fill();
-  txt('L', W / 2, cy - 120 * U, { size: 90, weight: 900, color: '#fff', align: 'center', base: 'middle' });
+  // 头像：Leo 的照片，圆形裁切，取上半部分（头和手）
+  ctx.save(); ctx.beginPath(); ctx.arc(W / 2, cy - 120 * U, 80 * U, 0, Math.PI * 2); ctx.clip();
+  const ar = 80 * U, sz = AVATAR.width * 0.62; ctx.drawImage(AVATAR, AVATAR.width * 0.12, AVATAR.height * 0.02, sz, sz, W / 2 - ar, cy - 120 * U - ar, ar * 2, ar * 2); ctx.restore();
+  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 4 * U; ctx.beginPath(); ctx.arc(W / 2, cy - 120 * U, 80 * U, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
   txt('Leo', W / 2, cy + 20 * U, { size: 64, weight: 900, align: 'center' });
   txt('人为什么会这样 · 每期一个说不清为什么的瞬间', W / 2, cy + 80 * U, { size: 26, weight: 500, color: C.grey, align: 'center' });
   const fm = glide(seg(t, T.follow, T.follow + 0.4)), bw = lerp(300 * U, 360 * U, fm);
@@ -429,6 +432,7 @@ window.render = t => {
   ctx.save(); ctx.globalAlpha = 0.07; ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(BLINDS, -W * 0.3 + Math.sin(t * 0.08) * 40 * U + t * 2 * U, -H * 0.3 + t * 1.2 * U, W * 1.6, H * 1.6); ctx.restore();
   captions(t);
 };
+const AVATAR = await loadImage('assets/leo-avatar.jpg');
 await loadFonts([`700 92px ${SANS}`, `900 92px ${SANS}`, `500 30px ${SANS}`, `400 22px ${SANS}`]);
 window.render(0);
 window.READY = true;
