@@ -1,0 +1,4 @@
+audio/*.wav
+qa/t*.png
+qa/render.log
+qa/sheet.jpg
