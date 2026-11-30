@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>融合风格帧</title>
+<style>
+  @font-face { font-family: "Sans"; src: url(SourceHanSansCN.woff2) format("woff2"); }
+  @font-face { font-family: "Num"; src: url(InterDisplay-Black.otf); }
+  @font-face { font-family: "Thin"; src: url(InterDisplay-ExtraLight.otf); }
+  @font-face { font-family: "Mono"; src: url(DejaVuSansMono.ttf); }
+  html, body { margin: 0; background: #000; }
+  canvas { display: block; }
+</style>
+<script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js", "three/addons/": "./node_modules/three/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="out" width="1080" height="1920"></canvas>
+<script type="module">
+// 融合风格：数据动效的黑场和大数字 + 玻璃 3D 主体 + 孔版印刷的专色网点。
+// 规则：世界只有黑、白、灰和玻璃金属本色；颜色只给「光」，而光一律用荧光粉 / 橙两块色版的网点印出来，色版之间错位几像素。
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const W = 1080, H = 1920;
+const F = +(new URLSearchParams(location.search).get('f') || 1);
+const PINK = '#FF48B0', ORANGE = '#FF7A2E', GREY = '#8C8C90', DIM = '#55555A';
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const hash = (i, j, s = 0) => { const x = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return x - Math.floor(x); };
+function vnoise(x, y, s) { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi, s), b = hash(xi + 1, yi, s), c = hash(xi, yi + 1, s), d = hash(xi + 1, yi + 1, s); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+
+await Promise.all(['900 100px Sans', '400 100px Sans', '100px Num', '100px Thin', '100px Mono'].map(f => document.fonts.load(f, '拿不准0%')));
+
+// ── 孔版：灰度色版 → 旋转网格上的圆点 ─────────────────────────────
+function plate(draw) { const c = mk(W, H), x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.fillStyle = '#fff'; x.strokeStyle = '#fff'; draw(x); return c; }
+function halftone(src, color, deg, cell, seed) {
+  const d = src.getContext('2d').getImageData(0, 0, W, H).data, o = mk(W, H), c = o.getContext('2d'); c.fillStyle = color;
+  const a = deg * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), R = Math.hypot(W, H) / 2 + cell;
+  for (let i = -R; i < R; i += cell) for (let j = -R; j < R; j += cell) {
+    const x = W / 2 + i * ca - j * sa, y = H / 2 + i * sa + j * ca; if (x < 0 || y < 0 || x >= W || y >= H) continue;
+    let v = d[((y | 0) * W + (x | 0)) * 4] / 255; if (v < 0.02) continue;
+    v *= 0.78 + 0.22 * vnoise(x / 140, y / 140, seed);                       // 油墨不均
+    const r = Math.sqrt(v) * cell * 0.64 * (0.94 + 0.12 * hash(x | 0, y | 0, seed)); if (r < 0.4) continue;
+    c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+  return o;
+}
+function riso(pinkDraw, orangeDraw, off = [4, -3]) {
+  const o = mk(W, H), c = o.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'screen';
+  if (pinkDraw) c.drawImage(halftone(plate(pinkDraw), PINK, 15, 9, 1), 0, 0);
+  if (orangeDraw) c.drawImage(halftone(plate(orangeDraw), ORANGE, 75, 10, 2), off[0], off[1]);
+  return o;
+}
+const radial = (x, cx, cy, r, stops) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); stops.forEach(([p, v]) => g.addColorStop(p, `rgba(255,255,255,${v})`)); return g; };
+
+// ── 3D：黑场、条形灯烘出来的环境、贴在镜头上的孔版背景 ─────────────────
+const gl = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+gl.setPixelRatio(1); gl.setSize(W, H, false); gl.toneMapping = THREE.NeutralToneMapping; gl.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000);
+const envScene = new THREE.Scene();
+const strip = (w, h, p, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k, k), side: THREE.DoubleSide })); m.position.set(...p); m.lookAt(0, 0, 0); envScene.add(m); };
+strip(0.9, 16, [-7, 0, 1.5], 7); strip(0.7, 16, [7, 1, 0.5], 5); strip(14, 0.6, [0, 8, -1], 2.5); strip(0.5, 12, [2, 0, -8], 6); strip(10, 10, [0, -2, 12], 0.12);
+const pmrem = new THREE.PMREMGenerator(gl); scene.environment = pmrem.fromScene(envScene, 0.015).texture;
+
+const cam = new THREE.PerspectiveCamera(28, W / H, 0.1, 100); scene.add(cam);
+const viewH = d => 2 * d * Math.tan(THREE.MathUtils.degToRad(14));
+const toWorld = (sx, sy, d = 16) => [(sx - W / 2) / H * viewH(d), -(sy - H / 2) / H * viewH(d)];   // 屏幕像素 → 镜头正前方距离 d 处的世界坐标
+function backdrop(canvas) { const d = 40, h = viewH(d); const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(h * W / H, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); m.position.z = -d; cam.add(m); }
+
+const glassMat = () => new THREE.MeshPhysicalMaterial({ transmission: 1, roughness: 0.04, ior: 1.5, thickness: 1.1, dispersion: 3, color: 0xffffff, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.4 });
+const metal = (c, r) => new THREE.MeshPhysicalMaterial({ color: c, metalness: 1, roughness: r, envMapIntensity: 1.2 });
+
+function screenTex() { const c = mk(720, 1560), x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 1560); g.addColorStop(0, '#17171b'); g.addColorStop(1, '#0a0a0c'); x.fillStyle = g; x.fillRect(0, 0, 720, 1560);
+  x.fillStyle = '#fff'; x.font = '600 34px Num'; x.fillText('22:14', 60, 78); x.fillStyle = '#000'; x.beginPath(); x.roundRect(270, 36, 180, 52, 26); x.fill();
+  x.fillStyle = '#2a2a30'; x.beginPath(); x.arc(360, 210, 52, 0, 7); x.fill(); x.fillStyle = '#cfcfd4'; x.font = '500 30px Sans'; x.textAlign = 'center'; x.fillText('他', 360, 221);
+  x.fillStyle = '#e9e9ec'; x.beginPath(); x.roundRect(230, 760, 430, 150, 38); x.fill();
+  x.fillStyle = '#111'; x.textAlign = 'left'; x.font = '500 36px Sans'; x.fillText('今晚有空吗？', 268, 822); x.fillText('想跟你说件事', 268, 874);
+  x.fillStyle = '#7c7c84'; x.font = '400 24px Sans'; x.textAlign = 'right'; x.fillText('已送达 22:14', 650, 950);
+  x.fillStyle = '#1e1e23'; x.beginPath(); x.roundRect(50, 1440, 620, 70, 35); x.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+function phone(face = true) { const g = new THREE.Group();
+  g.add(new THREE.Mesh(new RoundedBoxGeometry(1.62, 3.34, 0.26, 8, 0.24), face ? glassMat() : metal(0x6a6a72, 0.26)));
+  if (face) { const s = new THREE.Mesh(new THREE.PlaneGeometry(1.44, 3.12), new THREE.MeshBasicMaterial({ map: screenTex(), toneMapped: false, color: new THREE.Color(1.25, 1.25, 1.25) })); s.position.z = 0.02; g.add(s);
+    const frame = new THREE.Mesh(new RoundedBoxGeometry(1.5, 3.2, 0.05, 6, 0.2), metal(0xb9b9c0, 0.18)); frame.position.z = -0.06; g.add(frame); }
+  else { const cm = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.62, 0.08, 6, 0.14), metal(0x8d8d94, 0.2)); cm.position.set(-0.4, 1.2, -0.15); g.add(cm);
+    for (const [x, y] of [[-0.55, 1.35], [-0.25, 1.05]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 48), glassMat()); l.rotation.x = Math.PI / 2; l.position.set(x, y, -0.2); g.add(l); } }
+  return g; }
+function pebble() { const geo = new THREE.IcosahedronGeometry(1, 7), p = geo.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + 0.07 * Math.sin(v.x * 2.1 + 1) * Math.cos(v.y * 1.7) + 0.04 * Math.sin(v.z * 3.3 + v.x); v.multiplyScalar(k); p.setXYZ(i, v.x * 1.25, v.y * 0.72, v.z); }
+  geo.computeVertexNormals(); return new THREE.Mesh(geo, glassMat()); }
+
+// ── 叠在最上面的数据层：白字、刻度尺、等宽小字 ───────────────────────
+const out = document.getElementById('out'), X = out.getContext('2d');
+function topBar() { X.font = '22px Mono'; X.fillStyle = GREY; X.textAlign = 'left'; X.fillText('EP.02  /', 90, 112); const wEp = X.measureText('EP.02  /').width;
+  X.font = '400 22px Sans'; X.fillText('人为什么会这样', 90 + wEp + 18, 112);
+  X.textAlign = 'right'; X.font = '22px Mono'; X.fillText('22:14', 990, 112); X.textAlign = 'left';
+  X.fillStyle = '#2a2a2e'; X.fillRect(90, 136, 900, 1); }
+function ruler(y, labels, label) { X.fillStyle = '#3a3a3f'; X.fillRect(90, y, 900, 1.5);
+  for (let i = 0; i <= 100; i++) { const x = 90 + i * 9, maj = i % 10 === 0; X.fillStyle = maj ? '#77777d' : '#3a3a3f'; X.fillRect(x, y - (maj ? 22 : 10), 1.5, maj ? 22 : 10); }
+  X.font = '18px Mono'; X.fillStyle = DIM; X.textAlign = 'center'; labels.forEach((t, i) => X.fillText(t, 90 + i * 900 / (labels.length - 1), y + 36));
+  X.textAlign = 'left'; X.font = '400 20px Sans'; X.fillText(label, 90, y + 76); }
+function ink(x, y, w, h) { X.fillStyle = ORANGE; X.fillRect(x + 3, y - 2, w, h); X.globalCompositeOperation = 'screen'; X.fillStyle = PINK; X.fillRect(x, y, w, h); X.globalCompositeOperation = 'source-over'; }
+function grain() { const g = X.getImageData(0, 0, W, H), d = g.data; for (let i = 0; i < d.length; i += 4) { const n = (hash(i, 7) - 0.5) * 14; d[i] += n; d[i + 1] += n; d[i + 2] += n; } X.putImageData(g, 0, 0); }
+
+// ── 三张画面 ─────────────────────────────────────────────
+if (F === 1) {
+  // 钩子：十分钟里你看了 7 次手机。网点印出来的光在玻璃手机背后，被玻璃折弯。
+  backdrop(riso(x => { x.fillStyle = radial(x, 540, 1170, 520, [[0, 1], [0.35, 0.8], [1, 0]]); x.fillRect(0, 0, W, H); },
+                x => { const g = x.createLinearGradient(0, 860, 0, 1330); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0.15)'); x.fillStyle = g; x.beginPath(); x.arc(640, 1090, 250, 0, 7); x.fill(); }));
+  cam.position.set(0, 0, 16);
+  const p = phone(true); const [wx, wy] = toWorld(540, 1185); p.position.set(wx, wy, 0); p.rotation.set(0.06, -0.38, 0.05); p.scale.setScalar(0.86); scene.add(p);
+  gl.render(scene, cam); X.drawImage(gl.domElement, 0, 0);
+  topBar();
+  X.fillStyle = '#BDBDC2'; X.font = '400 40px Sans'; X.fillText('发完消息以后的十分钟里', 90, 250);
+  X.fillStyle = '#fff'; X.font = '400px Num'; X.fillText('7', 76, 610); X.font = '900 120px Sans'; X.fillText('次', 330, 600);
+  X.font = '700 56px Sans'; X.fillText('你看了手机', 92, 712);
+  const marks = [1.2, 3.0, 4.6, 5.9, 7.0, 7.9, 8.7]; ruler(1740, ['0′', '2′', '4′', '6′', '8′', '10′'], '你看手机的时刻');
+  marks.forEach(m => ink(90 + m * 90 - 3, 1690, 6, 50));
+  X.fillStyle = PINK; X.font = '20px Mono'; X.textAlign = 'center'; X.fillText('#7', 90 + 8.7 * 90, 1672); X.textAlign = 'left';
+}
+if (F === 2) {
+  // 实验：紧张程度在一半一半时最高。网点印的钟形曲线，玻璃石头压在峰值下面。
+  const curve = x => { const pts = []; for (let px = 90; px <= 990; px += 4) { const u = (px - 540) / 175; pts.push([px, 1640 - 700 * Math.exp(-u * u / 2)]); } return pts; };
+  backdrop(riso(x => { const g = x.createLinearGradient(0, 940, 0, 1640); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0.12)'); x.fillStyle = g;
+                      x.beginPath(); x.moveTo(90, 1640); curve().forEach(([a, b]) => x.lineTo(a, b)); x.lineTo(990, 1640); x.fill(); },
+                x => { x.lineWidth = 12; x.beginPath(); curve().forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.stroke(); }, [5, -4]));
+  cam.position.set(0, 0, 16);
+  const s = pebble(); const [wx, wy] = toWorld(540, 1480); s.position.set(wx, wy, 1.2); s.rotation.set(0.25, 0.4, -0.08); s.scale.setScalar(0.82); scene.add(s);
+  gl.render(scene, cam); X.drawImage(gl.domElement, 0, 0);
+  topBar();
+  X.fillStyle = '#BDBDC2'; X.font = '400 40px Sans'; X.fillText('实验：猜石头下面有没有蛇', 90, 250);
+  X.fillStyle = '#fff'; X.font = '330px Num'; X.fillText('50', 70, 560); const w50 = X.measureText('50').width; X.font = '220px Thin'; X.fillText('%', 70 + w50 + 6, 560);
+  X.font = '700 56px Sans'; X.fillText('最紧张的时候', 92, 662); X.fillStyle = '#BDBDC2'; X.font = '400 38px Sans'; X.fillText('是怎么猜都像一半一半的时候', 92, 726);
+  ruler(1700, ['0%', '25%', '50%', '75%', '100%'], '有蛇的概率');
+  ink(537, 1650, 6, 50);
+  X.save(); X.translate(60, 1240); X.rotate(-Math.PI / 2); X.fillStyle = DIM; X.font = '400 20px Sans'; X.fillText('紧张程度', 0, 0); X.restore();
+  X.fillStyle = DIM; X.font = '17px Mono'; X.fillText('de Berker et al., 2016, Nature Communications  ·  示意', 90, 1868);
+}
+if (F === 3) {
+  // 转折：手机扣在桌上，网点印的光环从它底下漫出来；背景是印上去的「拿不准」。
+  backdrop(riso(x => { x.font = '900 300px Sans'; x.textAlign = 'center'; x.fillText('拿不准', 540, 560); },
+                x => { x.font = '900 300px Sans'; x.textAlign = 'center'; x.globalAlpha = 0.55; x.fillText('拿不准', 540, 560); }, [7, 5]));
+  cam.position.set(0, 7.5, 13); cam.lookAt(0, -0.2, 0);
+  const p = phone(false); p.position.set(0, -1.75, 0.9); p.rotation.set(-Math.PI / 2, 0, 0.35); scene.add(p);
+  const ring = riso(x => { for (let k = 0; k < 4; k++) { x.lineWidth = 46 - k * 8; x.globalAlpha = 1 - k * 0.22; x.beginPath(); x.ellipse(540, 960, 260 + k * 120, 260 + k * 120, 0, 0, 7); x.stroke(); } },
+                    x => { x.fillStyle = radial(x, 540, 960, 380, [[0, 0.9], [1, 0]]); x.fillRect(0, 0, W, H); });
+  const rt = new THREE.CanvasTexture(ring); rt.colorSpace = THREE.SRGBColorSpace;
+  const floorRing = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 8.2), new THREE.MeshBasicMaterial({ map: rt, blending: THREE.AdditiveBlending, transparent: true, toneMapped: false, depthWrite: false }));
+  floorRing.rotation.x = -Math.PI / 2; floorRing.position.set(0, -1.9, 0.9); scene.add(floorRing);
+  gl.render(scene, cam); X.drawImage(gl.domElement, 0, 0);
+  topBar();
+  X.fillStyle = '#fff'; X.font = '700 50px Sans'; X.textAlign = 'center'; X.fillText('越拿不准，人往往越紧张', 540, 720);
+  X.fillStyle = DIM; X.font = '18px Mono'; X.fillText('UNCERTAINTY  ·  NOT  PAIN', 540, 770); X.textAlign = 'left';
+  const av = new Image(); av.src = 'leo-avatar.jpg'; await av.decode();
+  X.save(); X.beginPath(); X.arc(126, 1800, 36, 0, 7); X.clip(); X.drawImage(av, 90, 1764, 72, 72); X.restore();
+  X.fillStyle = '#fff'; X.font = '40px Num'; X.fillText('Leo', 182, 1796); X.fillStyle = GREY; X.font = '400 26px Sans'; X.fillText('人为什么会这样', 182, 1834);
+}
+grain();
+window.READY = true;
+</script>
+</body>
+</html>
