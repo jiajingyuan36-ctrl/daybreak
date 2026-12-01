@@ -406,9 +406,9 @@ function sceneLens(t) {
 }
 // ── 这叫左位效应 ──
 const TITLE = () => inkOf('title', x => { x.font = '900 226px Sans'; x.textAlign = 'center'; x.fillText('左位效应', 540, 1000); }, x => { x.font = '900 226px Sans'; x.textAlign = 'center'; x.fillText('左位效应', 540, 1000); }, 6);
-function sceneTitle(t) {
-  const exit = fout(t, B.LIFE, 0.3), tp = B.LB + 0.12;
-  topBar('READING', '读数字', exit);
+function sceneTitle(t, tail = false) {
+  const exit = fout(t, B.LIFE + 0.1, 0.4), tp = B.LB + 0.12;
+  if (!tail) topBar('READING', '读数字', fout(t, B.LIFE, 0.3));
   txt('LEFT-DIGIT EFFECT', 540, 1110, '30px Mono', GREY, 'center', fin(t, B.LB + 0.05) * exit);
   if (t > tp) { const s = 1 + 0.06 * (1 - spring(t - tp, { freq: 3, damp: 0.7 })); X.save(); X.translate(540, 920); X.scale(s, s); X.translate(-540, -920);
     X.save(); X.globalCompositeOperation = 'screen'; X.globalAlpha = exit; X.drawImage(TITLE().o, 6, -5, W, H); X.globalAlpha = exit * (t > tp + 0.08 ? 1 : 0); X.drawImage(TITLE().p, 0, 0, W, H); X.restore(); X.restore(); }
@@ -431,7 +431,7 @@ function tag(cx, cy, rot, label, price, unit, a) {
 }
 function sceneLife(t) {
   // 第一段：812 > 297，只看第一位就够
-  const tA = B.LIFE + 0.1, tB = ck(14, 1).t0, tC = ck(14, 2).t0, e1 = fout(t, LN(15).t0 - 0.05, 0.3);
+  const tA = B.LIFE - 0.05, tB = ck(14, 1).t0, tC = ck(14, 2).t0, e1 = fout(t, LN(15).t0 - 0.05, 0.3);
   topBar('EVERYDAY', '平时', fin(t, B.LIFE + 0.05));
   if (e1 > 0) { const hl = ease.outCubic(seg(t, tB, tB + 0.3)), dm = 1 - 0.75 * ease.inOutCubic(seg(t, tC, tC + 0.5));
     X.save(); X.globalAlpha = e1; rollDigits('812', 90, 800, tA, t, 200, { alpha: i => i === 0 ? 1 : dm, color: i => i === 0 && hl > 0 ? PINK : '#fff' }); rollDigits('297', 990, 800, tA + 0.1, t, 200, { align: 'right', alpha: i => i === 0 ? 1 : dm, color: i => i === 0 && hl > 0 ? PINK : '#fff' }); X.restore();
@@ -455,8 +455,9 @@ function sceneMed(t) {
   const tE = LN(17).t0, tCol = LN(18).t0, tChart = ck(19, 0).t0 - 0.1, tBig = LN(20).t0 - 0.05, end = fout(t, B.E2 + 0.25, 0.2);
   topBar('MEDICINE', '医学', fin(t, B.MED) * end);
   // 心跳的网点光环（开场，安静）
-  const ringA = fin(t, B.MED - 0.15, 0.4) * fout(t, tE + 0.2, 0.4);
+  const ringA = fin(t, B.MED - 0.25, 0.4) * fout(t, tE + 0.2, 0.4);
   if (ringA > 0) { for (const tb of [75.4, 75.62, 76.45, 76.67, 77.5, 77.72]) { const u = seg(t, tb, tb + 1.1); if (u <= 0 || u >= 1) continue; X.save(); X.globalAlpha = ringA * (1 - u) * 0.85; X.strokeStyle = PINK; X.lineWidth = 6 * (1 - u) + 1; X.beginPath(); X.arc(540, 900, 60 + 320 * ease.outCubic(u), 0, 7); X.stroke(); X.restore(); }
+    X.save(); X.globalAlpha = ringA * 0.45; X.strokeStyle = PINK; X.lineWidth = 2; X.beginPath(); X.arc(540, 900, 150, 0, 7); X.stroke(); X.restore();
     txt('WHEN IT MATTERS', 540, 910, '30px Mono', GREY, 'center', ringA); }
   source('Olenski, Zimerman, Coussens & Jena · NEJM 2020', fin(t, tE + 0.05) * end * fout(t, tBig + 0.2, 0.3));
   // 心电图：先画满一行，再缩到上方当页眉
@@ -539,7 +540,7 @@ window.render = t => {
   X.fillStyle = '#000'; X.fillRect(0, 0, W, H);
   if (t >= A_END) {
     if (t < B.Q0) sceneData(t); else if (t < B.P0) sceneQuiz(t); else if (t < B.LA) scenePair(t); else if (t < B.LB) sceneLens(t); else if (t < B.LIFE) sceneTitle(t);
-    else if (t < B.MED) sceneLife(t); else if (t < B.E2) sceneMed(t); else if (t < B.E3) sceneEnd2D(t); else sceneEnd3D(t);
+    else if (t < B.MED) { if (t < B.LIFE + 0.3) sceneTitle(t, true); sceneLife(t); if (t > B.MED - 0.25) sceneMed(t); } else if (t < B.E2) sceneMed(t); else if (t < B.E3) sceneEnd2D(t); else sceneEnd3D(t);
   } else if (t < T.cutB) {
     window.PLATE.visible = true;
     const [P, L] = camA(t);
