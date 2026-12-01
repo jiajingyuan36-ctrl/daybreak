@@ -6,3 +6,7 @@ qa/v*.png
 qa/*-audio-*.png
 qa/*.log
 out/
+qa/fin/
+qa/fin-sheet*.jpg
+qa/z/
+qa/z*.jpg
