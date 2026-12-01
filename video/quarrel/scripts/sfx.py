@@ -3,7 +3,9 @@
 import json, wave, subprocess
 import numpy as np
 SR = 48000
-T = json.load(open('timeline.json')); DUR = T['DUR']
+T = json.load(open('timeline.json')); NARJ = json.load(open('narration.json')); DUR = NARJ['DUR']; NAR = NARJ['lines']; CH = json.load(open('audio/caps.json'))['CH']
+ck = lambda i, k: CH[i][k]['t0']; LN = lambda i: NAR[i]['t0']
+S1 = 10.6; S2 = LN(4) - 0.25; S3 = LN(5) - 0.3; S4 = LN(7) - 0.3; S5 = LN(8) - 0.35; S6 = LN(11) - 0.3; S7 = LN(12) - 0.3; S8 = LN(13) - 0.3; S9 = LN(15) - 0.3
 N = int((DUR + 0.6) * SR); sfx = np.zeros(N); bed = np.zeros(N); rng = np.random.default_rng(11)
 def env(n, a, d):
     t = np.arange(n) / SR; e = np.exp(-t / d); return e * np.clip(t / a, 0, 1) if a > 0 else e
@@ -64,7 +66,7 @@ put(sfx, R2 - 0.05, glitch(0.3, 9), 0.4)
 put(sfx, RELIGHT, bell(1046.5, 2.0, 0.9, 1.4), 0.14); put(sfx, RELIGHT + 0.06, bell(1568, 2.0, 0.7, 1.0), 0.08)   # 前额叶上线
 put(sfx, SHRINK, sweep(1200, 400, 0.3), 0.06)
 put(sfx, R2 + 0.43, bell(660, 2.76, 1.6, 3.0), 0.26)                                                       # 拳台的铃
-rain_n = int((CUT - R2 - 0.1) * SR); rain = bp(rng.standard_normal(rain_n), 2500, 14000) * 0.35 + bp(rng.standard_normal(rain_n), 300, 1500) * 0.12
+rain_n = int((CUT - R2 - 0.1) * SR); rain = bp(rng.standard_normal(rain_n), 1200, 6500) * 0.3 + bp(rng.standard_normal(rain_n), 300, 1500) * 0.12
 rain *= np.clip(np.arange(rain_n) / (0.25 * SR), 0, 1) * np.clip((rain_n - np.arange(rain_n)) / (0.02 * SR), 0, 1); put(bed, R2 + 0.1, rain, 0.55)
 for k, f in enumerate([523, 659, 784, 1046]): put(sfx, POWER + k * 0.07, sq(f, 0.09, 0.06, duty=0.25), 0.1)   # 蓄力
 for k in range(8): put(sfx, POWER + 0.05 + k * 0.06, sq(880 + k * 60, 0.03, 0.02), 0.05)                   # 血条回满
@@ -83,7 +85,7 @@ put(sfx, CUT - 0.12, glitch(0.12, 21), 0.4)
 # ── 电影层 ──
 put(sfx, LIGHT, add(noise(0.02, 1500, 8000, 0.0005, 0.004), tone(2600, 0.03, 0.005) * 0.3), 0.5)           # 开灯
 put(sfx, LIGHT + 0.1, noise(0.03, 1500, 8000, 0.0005, 0.004), 0.25)
-hum_n = int((DUR - LIGHT) * SR); th = np.arange(hum_n) / SR
+hum_n = int((S1 + 0.6 - LIGHT) * SR); th = np.arange(hum_n) / SR
 hum = (np.sin(2 * np.pi * 120 * th) * 0.25 + np.sin(2 * np.pi * 240 * th) * 0.08) * np.clip(th / 0.2, 0, 1); put(bed, LIGHT + 0.16, hum, 0.05)
 drone = (np.sin(2 * np.pi * 55 * th) * 0.6 + np.sin(2 * np.pi * 82.4 * th) * 0.3 + np.sin(2 * np.pi * 110.2 * th + 0.4 * np.sin(2 * np.pi * 0.3 * th)) * 0.2) * np.clip(th / 1.4, 0, 1) * np.clip((hum_n - np.arange(hum_n)) / (0.4 * SR), 0, 1)
 put(bed, LIGHT, drone, 0.5)
@@ -91,6 +93,78 @@ put(sfx, TITLE, thud(48, 24, 1.6), 1.0); put(sfx, TITLE, noise(2.0, 60, 400, 0.0
 put(sfx, TITLE + 0.05, bell(440, 2.0, 2.0, 0.8), 0.1); put(sfx, TITLE + 0.05, bell(659.3, 2.0, 2.0, 0.6), 0.06)
 # 开头的屋子底噪
 th0 = np.arange(int(CUT * SR)) / SR; room = (np.sin(2 * np.pi * 50 * th0) * 0.3 + bp(rng.standard_normal(len(th0)), 80, 600) * 0.2) * np.clip(th0 / 0.3, 0, 1) * np.clip((CUT - 0.1 - th0) / 0.05, 0, 1); put(bed, 0, room, 0.18)
+
+
+# ════ 10.6 秒以后 ════
+def bed_seg(t0, t1, sig, g, fi=0.3, fo=0.4):
+    n = int((t1 - t0) * SR); x = sig(np.arange(n) / SR); e = np.clip(np.arange(n) / (fi * SR), 0, 1) * np.clip((n - np.arange(n)) / (fo * SR), 0, 1); put(bed, t0, x * e, g)
+def pop(f=900): return add(tone(f, 0.08, 0.03), tone(f * 1.5, 0.06, 0.02) * 0.4)
+def footstep(p=1.0): return add(thud(90 * p, 50, 0.05), noise(0.04, 400, 3000, 0.001, 0.01) * 0.4)
+# 晚宴：方波“羽管键琴”琶音（D 小调），烛火噼啪
+arp = [293.7, 349.2, 440.0, 587.3, 440.0, 349.2, 261.6, 329.6, 392.0, 523.3, 392.0, 329.6]
+hitT = ck(3, 2) - 0.05; walkT = ck(3, 3) - 0.1; downT = ck(3, 4)
+tt = S1 + 0.2; k = 0
+while tt < hitT - 0.05: put(bed, tt, sq(arp[k % 12], 0.13, 0.09, duty=0.125), 0.10); tt += 0.14; k += 1
+for i in range(40): put(bed, S1 + 0.2 + i * 0.2 + rng.uniform(0, 0.15), noise(0.01, 2000, 9000, 0.0005, 0.003), 0.05)
+put(sfx, hitT - 0.5, add(*[np.pad(sq(330 - 20 * j, 0.04, 0.03, duty=0.25), (int(j * 0.08 * SR), 0)) for j in range(5)]), 0.08)
+put(sfx, hitT, punch(1.0, 1.2), 0.8); put(sfx, hitT + 0.05, sweep(900, 140, 0.45, 'sq'), 0.05)
+put(sfx, hitT + 0.1, add(sq(392, 0.3, 0.2, duty=0.125), np.pad(sq(370, 0.5, 0.35, duty=0.125), (int(0.3 * SR), 0))), 0.07)   # 噎住：拍子停下，两个往下的音
+put(sfx, walkT + 0.25, sweep(300, 120, 1.1), 0.05)
+for st in range(13): put(sfx, walkT + 0.6 + (downT + 0.05 - walkT - 0.6) * st / 13, footstep(1.0 - st * 0.02), 0.28)
+put(sfx, downT, bell(1318.5, 2.0, 0.8, 1.2), 0.18); put(sfx, downT, sq(1046, 0.08, 0.06), 0.08); put(sfx, downT + 0.08, sq(1568, 0.12, 0.09), 0.08)
+# 回到你：嘴笨被划掉 → 钻进脑子
+strike = ck(4, 0) + 0.55; put(sfx, strike, add(noise(0.12, 800, 5000, 0.001, 0.05), sq(140, 0.15, 0.1)), 0.18)
+put(sfx, S3 - 0.6, sweep(200, 1800, 0.62), 0.12); put(sfx, S3 - 0.15, glitch(0.18, 41), 0.35)
+# 脑子里：低频脉冲铺底 + 心跳 + 激素冲上来 + 前额叶掉线 + 警报 + 菜单
+bed_seg(S3, S4 + 0.3, lambda x: np.sin(2 * np.pi * 55 * x) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.5 * x)) + np.sin(2 * np.pi * 82.4 * x) * 0.25, 0.22)
+for tb in (ck(5, 0), ck(5, 0) + 0.24, ck(5, 0) + 1.0, ck(5, 0) + 1.24, ck(5, 1) + 0.5, ck(5, 1) + 0.74): put(sfx, tb, add(thud(70, 38, 0.12), noise(0.06, 40, 200, 0.004, 0.03) * 0.4), 0.55)
+h0 = ck(5, 1) - 0.1; n = int(1.6 * SR); th = np.arange(n) / SR; rush = bp(rng.standard_normal(n), 300, 5000) * (th / 1.6) ** 1.5 * np.clip((1.6 - th) / 0.15, 0, 1); put(sfx, h0, rush, 0.12)
+put(sfx, ck(5, 2) - 0.1, glitch(0.4, 43), 0.35); put(sfx, ck(5, 2) - 0.05, sweep(700, 50, 0.7), 0.22)
+for j in range(3): put(sfx, ck(5, 3) + j * 0.35, sq(220 - j * 30, 0.07, 0.05), 0.09)
+for j in range(6): put(sfx, ck(6, 0) + j * 0.25, sq(880 if j % 2 == 0 else 660, 0.22, None, 0.003, 0.5), 0.045)
+put(sfx, ck(6, 1) - 0.1, sq(660, 0.05, 0.03), 0.1); put(sfx, ck(6, 2) - 0.05, sq(990, 0.05, 0.03), 0.1); put(sfx, ck(6, 3) - 0.05, add(sq(990, 0.05, 0.03), thud(120, 50, 0.12)), 0.16)
+# 当众演讲 + 心算：聚光灯嗡声、每个数字一下、卡片、柱子、往下掉
+bed_seg(S4, ck(7, 1) - 0.1, lambda x: np.sin(2 * np.pi * 100 * x) * 0.2 + bp(rng.standard_normal(len(x)), 150, 900) * 0.4, 0.12)
+put(sfx, S4 + 0.05, add(noise(0.03, 1500, 7000, 0.0005, 0.005), thud(100, 60, 0.05)), 0.3)
+for j in range(5): put(sfx, ck(7, 0) + j * 0.45, sq(523 + j * 20, 0.04, 0.03, duty=0.25), 0.07)
+nb = ck(7, 1) - 0.2
+bed_seg(nb - 0.1, S5 + 0.2, lambda x: np.sin(2 * np.pi * 60 * x) * 0.15 + np.sin(2 * np.pi * 90 * x) * 0.1 * (0.6 + 0.4 * np.sin(2 * np.pi * 0.7 * x)), 0.25)
+for j in range(6): put(sfx, nb + j * 0.34, add(sq(784, 0.04, 0.03), noise(0.02, 2000, 8000, 0.0005, 0.004) * 0.5), 0.09)
+chart = max(ck(7, 2) - 0.15, nb + 1.5); put(sfx, chart + 0.1, sweep(200, 800, 0.5, 'sq'), 0.035)
+drop = max(ck(7, 3) - 0.05, chart + 0.8); put(sfx, drop, sweep(600, 150, 0.5, 'sq'), 0.06); put(sfx, drop, thud(90, 40, 0.2), 0.4)
+# 洗澡：雨声、前额叶上线、念头泡泡、灵光一现、那句话
+rn = int((S6 - S5) * SR); rain2 = bp(rng.standard_normal(rn), 1200, 6500) * 0.3 + bp(rng.standard_normal(rn), 300, 1500) * 0.12
+rain2 *= np.clip(np.arange(rn) / (0.4 * SR), 0, 1) * np.clip((rn - np.arange(rn)) / (0.1 * SR), 0, 1); put(bed, S5, rain2, 0.5)
+put(sfx, ck(8, 2) - 0.1, bell(1046.5, 2.0, 0.9, 1.4), 0.15); put(sfx, ck(8, 2) - 0.04, bell(1568, 2.0, 0.7, 1.0), 0.08)
+wander = ck(9, 0)
+for j in range(7): put(sfx, wander + j * 0.55, pop(600 + 80 * (j % 4)), 0.1)
+idea = ck(9, 3) + 0.2; put(sfx, idea, bell(1760, 2.0, 0.8, 1.0), 0.14); put(sfx, idea, sq(1318, 0.1, 0.08, duty=0.25), 0.07)
+line = ck(10, 0) - 0.1
+for j, f in enumerate([523, 659, 784, 1046]): put(sfx, line + j * 0.06, sq(f, 0.08, 0.06, duty=0.25), 0.08)
+# 那吵的时候怎么办 → ROUND 3
+put(sfx, S6 - 0.12, glitch(0.16, 47), 0.35); put(sfx, ck(11, 0), bell(660, 2.76, 1.6, 3.0), 0.24); put(sfx, ck(11, 0) + 0.35, sweep(300, 600, 0.25, 'sq'), 0.05)
+# 实验室：扫描、两个词、选中、杏仁核降下来
+put(sfx, S7 - 0.1, glitch(0.12, 51), 0.3)
+bed_seg(S7, S8, lambda x: np.sin(2 * np.pi * 60 * x) * 0.15 + np.sin(2 * np.pi * 2093 * x) * 0.01, 0.2)
+put(sfx, S7 + 0.15, sweep(300, 1600, 0.5), 0.09)
+pick = ck(12, 2) - 0.1; put(sfx, pick, sq(660, 0.05, 0.03), 0.08); put(sfx, pick + 0.12, sq(660, 0.05, 0.03), 0.08)
+chosen = ck(12, 3) - 0.08; put(sfx, chosen, add(sq(988, 0.06, 0.04), np.pad(sq(1318, 0.1, 0.07), (int(0.06 * SR), 0))), 0.1)
+calm = ck(12, 4) - 0.1; put(sfx, calm, sweep(500, 220, 0.9), 0.1)
+# 第三回合：暂停
+pause = ck(13, 2) - 0.08
+bed_seg(S8, pause, lambda x: np.sin(2 * np.pi * 50 * x) * 0.3 + bp(rng.standard_normal(len(x)), 80, 600) * 0.2, 0.16, 0.1, 0.05)
+for j in range(6): put(sfx, S8 + 0.1 + j * 0.1, sq(196 - j * 6, 0.05, 0.03, duty=0.25), 0.11)
+put(sfx, pause - 0.25, sweep(2000, 200, 0.3), 0.06); put(sfx, pause, add(thud(80, 30, 0.6), noise(0.5, 200, 4000, 0.002, 0.15) * 0.5), 0.5); put(sfx, pause + 0.05, sq(1046, 0.1, 0.08, duty=0.25), 0.08)
+bed_seg(pause, S9, lambda x: np.sin(2 * np.pi * 110 * x) * 0.15 + np.sin(2 * np.pi * 164.8 * x) * 0.1, 0.25, 0.4, 0.3)
+honest = ck(14, 0) - 0.1; put(sfx, honest, add(thud(140, 60, 0.07), noise(0.1, 300, 3500, 0.001, 0.03) * 0.6), 0.55)
+load = ck(14, 1) - 0.1; ok = ck(14, 2) + 0.2
+for j in range(10): put(sfx, load + (ok - load) * j / 10, sq(440 + j * 60, 0.04, 0.03), 0.05)
+put(sfx, ok, bell(1046.5, 2.0, 0.9, 1.4), 0.16); put(sfx, ok + 0.06, bell(1568, 2.0, 0.7, 1.0), 0.09)
+# 结尾：楼梯、门口的光、Leo、等我一下
+put(sfx, S9 - 0.12, glitch(0.14, 53), 0.3)
+bed_seg(S9, DUR, lambda x: (np.sin(2 * np.pi * 55 * x) * 0.6 + np.sin(2 * np.pi * 82.4 * x) * 0.3 + np.sin(2 * np.pi * 110.2 * x + 0.4 * np.sin(2 * np.pi * 0.3 * x)) * 0.2), 0.5, 0.6, 0.6)
+put(sfx, LN(15) - 0.1, bell(659.3, 2.0, 1.6, 0.8), 0.1)
+put(sfx, ck(16, 2) - 0.15, thud(48, 24, 1.6), 0.9); put(sfx, ck(16, 2) - 0.1, bell(440, 2.0, 2.0, 0.8), 0.1); put(sfx, ck(16, 2) - 0.05, bell(659.3, 2.0, 2.0, 0.6), 0.06)
 
 # ── 混音 ──
 def read(p):
