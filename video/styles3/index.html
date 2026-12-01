@@ -1,0 +1,160 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="fonts/noto/900.css">
+<link rel="stylesheet" href="fonts/noto/500.css">
+<style>
+@font-face{font-family:Sans;src:url(fonts/SourceHanSansCN.woff2) format('woff2');font-weight:250 900}
+@font-face{font-family:Pix;src:url(fonts/unifont.otf)}
+@font-face{font-family:Mono;src:url(fonts/DejaVuSansMono.ttf)}
+@font-face{font-family:Thin;src:url(fonts/InterDisplay-ExtraLight.otf)}
+html,body{margin:0;background:#000}canvas{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script type="module">
+// 第五期《在吗》风格样帧：同一个时刻（23:47 老板发来“在吗？”，你回“在”，对面正在输入），六种画法。
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+const W = 1080, H = 1920, cv = document.getElementById('c'), X = cv.getContext('2d');
+const S = new URLSearchParams(location.search).get('s') || 'A';
+const hash = (a, b = 0) => { let h = Math.imul(a * 374761393 + b * 668265263, 1274126177); h ^= h >>> 13; h = Math.imul(h, 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+const mk = (w = W, h = H) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+function T(x, s, px, py, font, col, al = 'left', ls = 0, a = 1) { x.save(); x.globalAlpha *= a; x.font = font; x.fillStyle = col; x.textAlign = al; x.textBaseline = 'alphabetic'; x.letterSpacing = ls + 'px'; x.fillText(s, px, py); x.restore(); }
+function rr(x, a, b, w, h, r) { x.beginPath(); x.roundRect(a, b, w, h, r); }
+function grain(x, amt = 14, w = W, h = H) { const d = x.getImageData(0, 0, w, h), p = d.data; for (let i = 0; i < p.length; i += 4) { const n = (hash(i, 9) - 0.5) * amt; p[i] += n; p[i + 1] += n; p[i + 2] += n; } x.putImageData(d, 0, 0); }
+function vign(x, k, c = '0,0,0') { const g = x.createRadialGradient(W / 2, H * 0.46, H * 0.2, W / 2, H / 2, H * 0.78); g.addColorStop(0, `rgba(${c},0)`); g.addColorStop(1, `rgba(${c},${k})`); x.fillStyle = g; x.fillRect(0, 0, W, H); }
+const CAP = '你已经把这周干过的活全想了一遍';
+function caption(x, y, plate = 'rgba(0,0,0,.55)', col = '#fff', font = '700 50px Sans') { x.save(); x.font = font; const w = x.measureText(CAP).width; if (plate) { x.fillStyle = plate; rr(x, 540 - w / 2 - 30, y - 54, w + 60, 80, 10); x.fill(); } x.restore(); T(x, CAP, 540, y, font, col, 'center'); }
+
+// ── 通用聊天界面（深色），A 和 B 共用 ─────────────
+function chatUI(x, w, h, o = {}) { const s = w / 1080;
+  x.save(); x.scale(s, s); const H2 = h / s;
+  x.fillStyle = '#0e0f12'; x.fillRect(0, 0, 1080, H2);
+  // 状态栏
+  T(x, '23:47', 70, 92, '600 40px Sans', '#f2f2f2'); x.fillStyle = '#f2f2f2'; for (let i = 0; i < 4; i++) x.fillRect(850 + i * 16, 82 - i * 7, 10, 10 + i * 7); rr(x, 930, 64, 72, 34, 9); x.strokeStyle = '#f2f2f2'; x.lineWidth = 3; x.stroke(); x.fillStyle = '#f2f2f2'; rr(x, 936, 70, 30, 22, 5); x.fill(); x.fillRect(1004, 74, 5, 14);
+  // 顶栏
+  x.fillStyle = '#16171b'; x.fillRect(0, 120, 1080, 170); T(x, '‹', 50, 230, '300 90px Sans', '#cfd3da'); T(x, '老板', 540, 210, '700 50px Sans', '#f4f4f6', 'center'); T(x, '对方正在输入…', 540, 262, '400 30px Sans', '#8b93a1', 'center'); T(x, '···', 1020, 215, '900 50px Sans', '#cfd3da', 'right'); x.fillStyle = '#24262c'; x.fillRect(0, 289, 1080, 2);
+  // 时间
+  T(x, '昨天 23:47', 540, 400, '400 30px Sans', '#6c7380', 'center');
+  // 头像
+  const av = (ax, ay, col, ch) => { x.fillStyle = col; rr(x, ax, ay, 104, 104, 22); x.fill(); T(x, ch, ax + 52, ay + 70, '700 46px Sans', '#fff', 'center'); };
+  // 老板：在吗？
+  av(48, 450, '#3a3f4b', '老'); x.fillStyle = '#25272d'; rr(x, 176, 456, 238, 104, 26); x.fill(); T(x, '在吗？', 210, 528, '500 50px Sans', '#f4f4f6');
+  // 我：在
+  av(928, 610, '#5b4bdb', '我'); x.fillStyle = '#5b4bdb'; rr(x, 760, 616, 150, 104, 26); x.fill(); T(x, '在', 835, 688, '500 50px Sans', '#fff', 'center'); T(x, '已读', 742, 704, '400 26px Sans', '#6c7380', 'right');
+  // 正在输入气泡
+  av(48, 770, '#3a3f4b', '老'); x.fillStyle = '#25272d'; rr(x, 176, 776, 200, 104, 26); x.fill(); const lit = o.lit ?? 1; for (let i = 0; i < 3; i++) { x.fillStyle = i === lit ? '#e8eaee' : '#6c7380'; x.beginPath(); x.arc(226 + i * 50, 828 - (i === lit ? 8 : 0), 13, 0, 7); x.fill(); }
+  // 输入栏
+  x.fillStyle = '#16171b'; x.fillRect(0, H2 - 190, 1080, 190); x.fillStyle = '#24262c'; rr(x, 140, H2 - 160, 680, 96, 22); x.fill(); x.strokeStyle = '#8b93a1'; x.lineWidth = 5; x.beginPath(); x.arc(82, H2 - 112, 34, 0, 7); x.stroke(); x.beginPath(); x.arc(890, H2 - 112, 34, 0, 7); x.stroke(); x.beginPath(); x.arc(990, H2 - 112, 34, 0, 7); x.stroke(); x.fillStyle = '#8b93a1'; x.fillRect(966, H2 - 115, 48, 6); x.fillRect(987, H2 - 136, 6, 48);
+  x.restore(); }
+
+// ═══ A 真实聊天：微距对焦在“正在输入” ═══
+function A() { const [u, ux] = mk(); chatUI(ux, W, H, { lit: 1 });
+  X.fillStyle = '#0e0f12'; X.fillRect(0, 0, W, H);
+  // 推近到对话区，上下做一点移轴虚化（景深），中间锐利
+  const z = 1.1, fx = 540, fy = 640, put = (x) => { x.save(); x.translate(fx, 900); x.scale(z, z); x.translate(-fx, -fy); x.drawImage(u, 0, 0); x.restore(); };
+  X.save(); X.filter = 'blur(9px)'; put(X); X.restore();
+  const [m, mx] = mk(); put(mx); const g = mx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.28, 'rgba(0,0,0,1)'); g.addColorStop(.62, 'rgba(0,0,0,1)'); g.addColorStop(.8, 'rgba(0,0,0,0)'); mx.globalCompositeOperation = 'destination-in'; mx.fillStyle = g; mx.fillRect(0, 0, W, H); X.drawImage(m, 0, 0);
+  // 正在输入：一圈很淡的光
+  const rg = X.createRadialGradient(400, 1160, 20, 400, 1160, 330); rg.addColorStop(0, 'rgba(160,170,255,.16)'); rg.addColorStop(1, 'rgba(160,170,255,0)'); X.fillStyle = rg; X.fillRect(0, 0, W, H);
+  const sp = X.createLinearGradient(0, 0, W, H); sp.addColorStop(0, 'rgba(255,255,255,.07)'); sp.addColorStop(.35, 'rgba(255,255,255,0)'); X.fillStyle = sp; X.fillRect(0, 0, W, H);
+  caption(X, 1760); vign(X, .45); grain(X, 9); }
+
+// ═══ B 深夜手机：床单上的一块光 ═══
+async function B() { const gc = document.createElement('canvas'); gc.width = W; gc.height = H;
+  const r = new THREE.WebGLRenderer({ canvas: gc, antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.1; r.outputColorSpace = THREE.SRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+  const sc = new THREE.Scene(); sc.background = new THREE.Color('#020306'); sc.fog = new THREE.FogExp2('#020306', 0.09);
+  const cam = new THREE.PerspectiveCamera(32, W / H, 0.05, 50); cam.position.set(0.6, 3.0, 1.95); cam.lookAt(0.02, 0, -0.05);
+  // 床单：有褶的平面
+  const sg = new THREE.PlaneGeometry(8, 8, 220, 220); const p = sg.attributes.position; for (let i = 0; i < p.count; i++) { const x0 = p.getX(i), y0 = p.getY(i); p.setZ(i, 0.05 * Math.sin(x0 * 2.3 + Math.sin(y0 * 1.7) * 2) + 0.03 * Math.sin(y0 * 4.1 + x0) + 0.012 * Math.sin(x0 * 11 + y0 * 7)); } sg.computeVertexNormals();
+  const sheet = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: '#2b3448', roughness: 0.95 })); sheet.rotation.x = -Math.PI / 2; sheet.receiveShadow = true; sc.add(sheet);
+  // 手机
+  const phone = new THREE.Group(); const body = new THREE.Mesh(new RoundedBoxGeometry(0.74, 0.07, 1.5, 6, 0.08), new THREE.MeshPhysicalMaterial({ color: '#0b0c10', roughness: 0.25, metalness: 0.6, clearcoat: 1 })); body.castShadow = true; phone.add(body);
+  const [u, ux] = mk(1080, 2200); chatUI(ux, 1080, 2200, { lit: 1 }); ux.fillStyle = 'rgba(255,255,255,.04)'; ux.fillRect(0, 0, 1080, 2200); const tex = new THREE.CanvasTexture(u); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 1.385), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); scr.rotation.x = -Math.PI / 2; scr.position.y = 0.0365; phone.add(scr);
+  const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.4), new THREE.MeshPhysicalMaterial({ color: '#000', transparent: true, opacity: 0.12, roughness: 0.05, metalness: 0, clearcoat: 1 })); gl.rotation.x = -Math.PI / 2; gl.position.y = 0.0372;
+  phone.position.set(0, 0.06, 0); phone.rotation.y = 0.32; sc.add(phone);
+  // 屏幕的光：往上打亮床单
+  const sl = new THREE.PointLight('#9fb6ff', 3.2, 3.5, 1.6); sl.position.set(0, 0.45, 0); sc.add(sl);
+  const sl2 = new THREE.SpotLight('#a8b8ff', 6, 4, 1.0, 1, 1.4); sl2.position.set(0, 0.25, 0); sl2.target.position.set(0, 0, 0); sc.add(sl2, sl2.target);
+  sc.add(new THREE.AmbientLight('#18203a', 0.35)); const moon = new THREE.DirectionalLight('#4a5a8a', 0.5); moon.position.set(-3, 4, -2); moon.castShadow = true; sc.add(moon);
+  r.render(sc, cam); X.drawImage(gc, 0, 0); r.dispose();
+  // 2D 后期：光晕 + 字
+  const [b, bx] = mk(); bx.filter = 'blur(40px)'; bx.drawImage(cv, 0, 0); X.globalCompositeOperation = 'lighter'; X.globalAlpha = 0.45; X.drawImage(b, 0, 0); X.globalAlpha = 1; X.globalCompositeOperation = 'source-over';
+  caption(X, 1760, 'rgba(0,0,0,.45)'); vign(X, .6); grain(X, 16); }
+
+// ═══ C 恐怖片海报 ═══
+function C() { X.fillStyle = '#070505'; X.fillRect(0, 0, W, H);
+  const g = X.createRadialGradient(540, 820, 50, 540, 900, 900); g.addColorStop(0, 'rgba(120,10,14,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); X.fillStyle = g; X.fillRect(0, 0, W, H);
+  T(X, '23 : 47', 540, 250, '500 44px "Noto Serif SC"', '#b9a58a', 'center', 24);
+  T(X, '今晚，他只说了两个字', 540, 330, '500 40px "Noto Serif SC"', '#8a7a66', 'center', 10);
+  // 大字：做旧
+  const [t, tx] = mk(); tx.font = '900 360px "Noto Serif SC"'; tx.textAlign = 'center'; tx.fillStyle = '#efe4d2'; tx.fillText('在吗', 540, 900);
+  const d = tx.getImageData(0, 0, W, H); for (let i = 0; i < d.data.length; i += 4) { const px = (i / 4) % W, py = (i / 4) / W | 0; const n = hash(px >> 2, py >> 2) * 0.6 + hash(px, py) * 0.4; if (n < 0.13) d.data[i + 3] = 0; else if (n < 0.2) d.data[i + 3] *= 0.5; } tx.putImageData(d, 0, 0);
+  X.save(); X.globalCompositeOperation = 'lighter'; X.globalAlpha = 0.5; X.filter = 'sepia(1) saturate(6) hue-rotate(-30deg)'; X.drawImage(t, -6, 0); X.restore(); X.drawImage(t, 0, 0);
+  T(X, '？', 540, 1010 + 0, '900 1px Sans', '#000', 'center'); T(X, '？', 1000, 700, '900 150px "Noto Serif SC"', '#c4141e', 'center');
+  // 正在输入：三滴往下淌的红
+  for (let i = 0; i < 3; i++) { const cx = 420 + i * 120, cy = 1060, len = [120, 210, 150][i]; X.fillStyle = '#b01018'; X.beginPath(); X.arc(cx, cy, 26, 0, 7); X.fill(); X.beginPath(); X.moveTo(cx - 12, cy); X.quadraticCurveTo(cx - 8, cy + len * 0.6, cx, cy + len); X.quadraticCurveTo(cx + 8, cy + len * 0.6, cx + 12, cy); X.fill(); X.beginPath(); X.arc(cx, cy + len, 11, 0, 7); X.fill(); }
+  T(X, '对 方 正 在 输 入', 540, 1400, '500 44px "Noto Serif SC"', '#d8c9b2', 'center', 6);
+  // 海报底部的演职员表
+  X.fillStyle = '#5a4c3c'; X.fillRect(140, 1520, 800, 1); T(X, '出品 人为什么会这样    主演 你    友情出演 老板', 540, 1580, '500 26px "Noto Serif SC"', '#7a6a56', 'center', 2);
+  caption(X, 1760, 'rgba(0,0,0,.5)', '#efe4d2', '700 50px Sans'); vign(X, .75); grain(X, 26); }
+
+// ═══ D 像素 BOSS 战 ═══
+function D() { const LW = 270, LH = 480, [p, x] = mk(LW, LH); x.imageSmoothingEnabled = false;
+  const pt = (s, px0, py0, size, col, al = 'center') => { x.font = `${size}px Pix`; x.textAlign = al; x.fillStyle = '#06070d'; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) x.fillText(s, px0 + dx, py0 + dy); x.fillStyle = col; x.fillText(s, px0, py0); };
+  x.fillStyle = '#0b0718'; x.fillRect(0, 0, LW, LH); for (let i = 0; i < 26; i++) { x.fillStyle = i % 2 ? '#140c2a' : '#1a1036'; x.fillRect(0, 60 + i * 9, LW, 9); }
+  for (let i = 0; i < 40; i++) { x.fillStyle = hash(i, 3) < .2 ? '#ff3b5c' : '#3a2a6a'; x.fillRect(hash(i, 1) * LW | 0, 60 + hash(i, 2) * 230 | 0, 1, 1); }
+  // BOSS：老板（西装、领带、眼镜），大
+  const U = 6, bx0 = 135, fy = 262, R = (ax, ay, w, h, col) => { x.fillStyle = col; x.fillRect(bx0 + ax * U | 0, fy + ay * U | 0, w * U | 0, h * U | 0); };
+  R(-7, -18, 14, 11, '#1c1f2e'); R(-7, -18, 2, 11, '#2a2e44'); R(-1.5, -18, 3, 2, '#e8e8f0'); R(-0.8, -16, 1.6, 6, '#c8142c'); R(-9, -17, 2.6, 9, '#1c1f2e'); R(6.4, -17, 2.6, 9, '#1c1f2e'); R(-9, -8.5, 2.4, 2, '#f0b48a'); R(6.6, -8.5, 2.4, 2, '#f0b48a');
+  R(-4, -26, 8, 8, '#f0b48a'); R(3, -26, 1, 8, '#c98563'); R(-4.4, -27.4, 8.8, 2.4, '#1a120c'); R(-3.4, -23.4, 3, 1.6, '#06070d'); R(0.6, -23.4, 3, 1.6, '#06070d'); R(-0.4, -23, 1, .5, '#06070d'); R(-1.4, -19.8, 3, .6, '#5a1a14');
+  R(-6, -7, 5, 7, '#151826'); R(1, -7, 5, 7, '#151826'); R(-6.4, -0.6, 5.6, 1, '#06070d'); R(.8, -0.6, 5.6, 1, '#06070d');
+  // 红光
+  x.fillStyle = 'rgba(255,59,92,.10)'; x.fillRect(60, 110, 150, 190);
+  // HUD
+  pt('BOSS', 14, 30, 16, '#ff3b5c', 'left'); x.fillStyle = '#f4f0e6'; x.fillRect(58, 19, 200, 12); x.fillStyle = '#06070d'; x.fillRect(59, 20, 198, 10); x.fillStyle = '#ff3b5c'; x.fillRect(60, 21, 196, 8); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(60, 21, 196, 2); pt('老板 Lv.99', 258, 48, 16, '#f4f0e6', 'right');
+  pt('！', 135, 92, 32, '#ffd23f');
+  // 对话框
+  x.fillStyle = '#f4f0e6'; x.fillRect(12, 314, LW - 24, 66); x.fillStyle = '#10122a'; x.fillRect(14, 316, LW - 28, 62); pt('老板 出现了！', 24, 338, 16, '#ffd23f', 'left'); pt('老板：在吗？', 24, 362, 16, '#f4f0e6', 'left');
+  // 指令
+  x.fillStyle = '#f4f0e6'; x.fillRect(12, 388, 120, 70); x.fillStyle = '#10122a'; x.fillRect(14, 390, 116, 66); pt('▶ 回“在”', 22, 410, 16, '#5ad8ff', 'left'); pt('  装睡', 22, 430, 16, '#8a8fb8', 'left'); pt('  关机', 22, 450, 16, '#8a8fb8', 'left');
+  x.fillStyle = '#f4f0e6'; x.fillRect(140, 388, 118, 70); x.fillStyle = '#10122a'; x.fillRect(142, 390, 114, 66); pt('BOSS 蓄力中', 199, 414, 16, '#ff3b5c'); x.fillStyle = '#ff3b5c'; for (let i = 0; i < 3; i++) x.fillRect(178 + i * 16, 432, 8, 8); x.fillStyle = '#ffd23f'; x.fillRect(178 + 16, 430, 8, 8);
+  X.imageSmoothingEnabled = false; X.drawImage(p, 0, 0, W, H); X.fillStyle = 'rgba(0,0,0,.16)'; for (let y = 3; y < H; y += 4) X.fillRect(0, y, W, 1);
+  caption(X, 1218, 'rgba(6,7,13,.75)'); vign(X, .4); }
+
+// ═══ E 巨字冲击 ═══
+function E() { X.fillStyle = '#efede6'; X.fillRect(0, 0, W, H);
+  T(X, '在', -40, 820, '900 860px Sans', '#0b0b0b'); T(X, '吗', 380, 1480, '900 700px Sans', '#0b0b0b'); T(X, '？', 965, 1010, '900 240px Sans', '#ff2a1a', 'center');
+  X.fillStyle = '#0b0b0b'; X.fillRect(60, 120, 960, 6); T(X, '23:47', 60, 104, '900 56px Sans', '#0b0b0b'); T(X, '老板', 1020, 104, '900 56px Sans', '#0b0b0b', 'right');
+  // 正在输入：三颗大点
+  X.fillStyle = '#ff2a1a'; X.fillRect(600, 300, 440, 150); for (let i = 0; i < 3; i++) { X.fillStyle = i === 1 ? '#efede6' : 'rgba(239,237,230,.45)'; X.beginPath(); X.arc(690 + i * 130, 375 - (i === 1 ? 12 : 0), 38, 0, 7); X.fill(); }
+  T(X, '对方正在输入', 1020, 500, '900 40px Sans', '#ff2a1a', 'right');
+  X.fillStyle = '#0b0b0b'; X.fillRect(0, 1640, W, 280); T(X, CAP, 60, 1790, '900 52px Sans', '#efede6');
+  grain(X, 10); }
+
+// ═══ F 不确定性仪表 ═══
+function F() { X.fillStyle = '#04080d'; X.fillRect(0, 0, W, H); const g = X.createRadialGradient(540, 900, 50, 540, 900, 900); g.addColorStop(0, 'rgba(0,90,120,.22)'); g.addColorStop(1, 'rgba(0,0,0,0)'); X.fillStyle = g; X.fillRect(0, 0, W, H);
+  const cy = '#5ad8ff';
+  T(X, 'MONITOR · 23:47', 90, 160, '28px Mono', '#5f9fb2', 'left', 4); X.fillStyle = 'rgba(90,216,255,.3)'; X.fillRect(90, 180, 900, 1);
+  // 聊天（线框）
+  X.strokeStyle = cy; X.lineWidth = 3; rr(X, 90, 240, 300, 110, 26); X.stroke(); T(X, '在吗？', 130, 312, '500 50px Sans', '#eafcff'); T(X, '老板', 90, 225, '24px Mono', '#5f9fb2');
+  X.fillStyle = 'rgba(90,216,255,.18)'; rr(X, 820, 390, 170, 110, 26); X.fill(); X.stroke(); T(X, '在', 905, 462, '500 50px Sans', '#eafcff', 'center'); T(X, '你', 990, 375, '24px Mono', '#5f9fb2', 'right');
+  rr(X, 90, 540, 230, 110, 26); X.stroke(); for (let i = 0; i < 3; i++) { X.fillStyle = i === 1 ? '#eafcff' : 'rgba(90,216,255,.5)'; X.beginPath(); X.arc(150 + i * 55, 595 - (i === 1 ? 8 : 0), 14, 0, 7); X.fill(); } T(X, '正在输入 · 3.2s', 340, 610, '28px Mono', '#ffb15a');
+  // 心电
+  const ecg = k => { k %= 1; let y = .04 * Math.sin(k * 7); if (k > .3 && k < .33) y -= .15 * (k - .3) / .03; if (k >= .33 && k < .36) y += -.15 + 1.15 * (k - .33) / .03; if (k >= .36 && k < .4) y += 1 - 1.3 * (k - .36) / .04; if (k > .55 && k < .72) y += .22 * Math.sin((k - .55) / .17 * Math.PI); return y; };
+  X.strokeStyle = '#ff3b5c'; X.lineWidth = 4; X.lineJoin = 'round'; X.beginPath(); for (let x = 90; x <= 990; x += 2) { const per = 300 - (x - 90) * 0.16, y = 920 - 130 * ecg((x - 90) / per); x === 90 ? X.moveTo(x, y) : X.lineTo(x, y); } X.stroke(); X.fillStyle = '#ff3b5c'; X.shadowColor = '#ff3b5c'; X.shadowBlur = 24; X.beginPath(); X.arc(990, 920 - 130 * ecg(900 / 156), 10, 0, 7); X.fill(); X.shadowBlur = 0;
+  T(X, '心跳 ▲', 90, 760, '700 44px Sans', '#ff6a80'); T(X, '示意', 990, 760, '24px Mono', '#5f7488', 'right');
+  // 不确定性：一半一半
+  T(X, '这条消息会是……', 540, 1170, '700 48px Sans', '#eafcff', 'center');
+  X.fillStyle = 'rgba(90,216,255,.85)'; X.fillRect(120, 1220, 420, 90); X.fillStyle = 'rgba(255,59,92,.85)'; X.fillRect(540, 1220, 420, 90); X.fillStyle = '#04080d'; X.fillRect(538, 1210, 4, 110);
+  T(X, '小事 50%', 330, 1282, '900 44px Sans', '#04080d', 'center'); T(X, '大事 50%', 750, 1282, '900 44px Sans', '#04080d', 'center');
+  T(X, '最猜不准的时候，最紧张', 540, 1390, '500 36px Sans', '#8fb6c4', 'center'); T(X, 'de Berker 等 2016 · Nature Communications', 540, 1450, '24px Mono', '#3d6878', 'center');
+  caption(X, 1760); const [b, bx] = mk(); bx.filter = 'blur(12px)'; bx.drawImage(cv, 0, 0); X.globalCompositeOperation = 'lighter'; X.globalAlpha = .35; X.drawImage(b, 0, 0); X.globalAlpha = 1; X.globalCompositeOperation = 'source-over'; grain(X, 8); }
+
+await document.fonts.ready;
+await Promise.all(['900 40px Sans', '700 40px Sans', '500 40px Sans', '400 40px Sans', '600 40px Sans', '300 40px Sans', '16px Pix', '32px Pix', '28px Mono', '40px Thin', '900 40px "Noto Serif SC"', '500 40px "Noto Serif SC"'].map(f => document.fonts.load(f, '在吗？老板我已读对方正在输入…昨天你已经把这周干过的活全想了一遍今晚他只说了两个字出品人为什么会这样主演友情出演发来心跳示意这条消息会是小事大事最猜不准的时候紧张蓄力中现了回装睡关机！')));
+await ({ A, B, C, D, E, F })[S]();
+window.READY = true;
+</script></body></html>
