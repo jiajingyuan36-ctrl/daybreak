@@ -4,3 +4,5 @@ qa/render.log
 qa/sheet.jpg
 qa/v*.png
 qa/*-audio-*.png
+qa/*.log
+out/
