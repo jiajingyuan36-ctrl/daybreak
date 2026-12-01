@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 R=/root/garden/garden-skills/skills/motion-showreel/scripts/render.mjs
-seg() { node $R . --out out/seg-$1.mp4 --size 1080x1920 --fps 30 --workers 4 --subframes $4 --dpr 2 --grain 4 --crf 17 --start $2 --duration $3 > qa/render-$1.log 2>&1; echo "seg $1 done"; }
+seg() { node $R . --out out/seg-$1.mp4 --size 1080x1920 --fps 30 --workers ${W:-4} --subframes $4 --dpr 2 --grain 4 --crf 17 --start $2 --duration $3 > qa/render-$1.log 2>&1; echo "seg $1 done"; }
 seg 1 10.4 41.7 2
 seg 2 52.1 7.6 2
 seg 3 59.7 51.0 2

@@ -269,7 +269,7 @@ function sceneData(t) {
   source('Lacetera, Pope & Sydnor · American Economic Review 2012', fin(t, ck(2, 0).t0) * exit);
   // 计数器
   const tc = ck(2, 0).t0 + 0.05;
-  if (t > tc) { const v = Math.round(22000000 * glide(seg(t, tc, tc + 1.9))), s = v.toLocaleString('en-US') + (t > tc + 1.9 ? '+' : '');
+  if (t > tc) { const tq = Math.round(t * 30) / 30, v = Math.round(22000000 * glide(seg(tq, tc, tc + 1.9))), s = v.toLocaleString('en-US') + (t > tc + 1.9 ? '+' : '');
     txt(s, 84, 450, '128px Num', '#fff', 'left', fin(t, tc, 0.15) * exit); txt('笔美国二手车批发交易', 92, 520, '400 36px Sans', '#BDBDC2', 'left', fin(t, ck(2, 1).t0) * exit); }
   // 坐标轴
   const ta = ck(2, 2).t0 - 0.3, ua = snap(seg(t, ta, ta + 0.5));
@@ -438,7 +438,7 @@ function sceneLife(t) {
     txt('>', 540, 780, '150px Num', PINK, 'center', hl * e1);
     txt('只看第一位，大多数时候就判断对了', 90, 960, '400 34px Sans', '#C8C8CC', 'left', fin(t, tC + 0.2) * e1); }
   // 第二段：大 9 + 三张价签
-  const t9 = ck(15, 0).t0, fall = ease.inCubic(seg(t, B.MED - 0.55, B.MED - 0.05));
+  const t9 = Math.min(ck(15, 0).t0, LN(15).t0 - 0.2), fall = ease.inCubic(seg(t, B.MED - 0.55, B.MED - 0.05));
   if (t > t9) { X.save(); X.globalAlpha = (1 - fall) * fin(t, t9, 0.12); inkDraw(NINE(), 0, 0.68, [0, 0]); X.restore(); }
   const tags = [[300, 560, -0.12, '外卖', '29.9', '', ck(15, 2).t0 - 0.25], [770, 820, 0.1, '网课', '199', '', ck(15, 3).t0 - 0.25], [360, 1080, -0.06, '楼盘', '299', '万起', ck(15, 4).t0 - 0.25]];
   tags.forEach(([x, y, r, l, p, u, t0], i) => { if (t < t0) return; const d = t - t0, yy = y - 1100 * (1 - spring(d, { freq: 1.9, damp: 0.6 })) + 1700 * fall * (1 + i * 0.15), sw = 0.22 * Math.exp(-d * 2.2) * Math.sin(d * 8.5); tag(x, yy, r + sw, l, p, u, 1); });
