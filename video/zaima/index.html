@@ -1,0 +1,120 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>在吗 · 样片</title>
+<link rel="stylesheet" href="fonts/noto/900.css">
+<link rel="stylesheet" href="fonts/noto/500.css">
+<style>
+@font-face{font-family:Sans;src:url(fonts/SourceHanSansCN.woff2) format('woff2');font-weight:250 900}
+@font-face{font-family:Mono;src:url(fonts/DejaVuSansMono.ttf)}
+@font-face{font-family:Thin;src:url(fonts/InterDisplay-ExtraLight.otf)}
+html,body{margin:0;background:#000;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;object-fit:contain}
+</style></head><body>
+<canvas id="c"></canvas>
+<script type="module">
+// 第五期《在吗》样片：0.9 秒恐怖片字卡当钩子（C），之后是真实聊天界面（A），最后推到“正在输入”。
+const q = new URLSearchParams(location.search), W = 1080, H = 1920, DPR = +(q.get('dpr') || devicePixelRatio || 1);
+const cv = document.getElementById('c'); cv.width = W * DPR; cv.height = H * DPR; const X = cv.getContext('2d');
+const NARJ = await (await fetch('narration.json')).json(), CJ = await (await fetch('audio/caps.json')).json(), CH = CJ.CH; window.DUR = NARJ.DUR;
+const ck = (i, k) => CH[i][k].t0;
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, u) => a + (b - a) * u, seg = (t, a, b) => clamp((t - a) / (b - a));
+const eo = u => 1 - Math.pow(1 - u, 3), eio = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+const spring = (d, f = 2.4, z = 0.55) => d <= 0 ? 0 : 1 - Math.exp(-z * 10 * d) * Math.cos(f * 6.283 * d);
+const hash = (a, b = 0) => { let h = Math.imul(a * 374761393 + b * 668265263, 1274126177); h ^= h >>> 13; h = Math.imul(h, 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+const mk = (w = W, h = H) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+const step = (t, fps) => Math.floor(t * fps + 1e-6);
+function T(x, s, px, py, font, col, al = 'left', a = 1, ls = 0) { if (a <= 0) return; x.save(); x.globalAlpha *= a; x.font = font; x.fillStyle = col; x.textAlign = al; x.textBaseline = 'alphabetic'; x.letterSpacing = ls + 'px'; x.fillText(s, px, py); x.restore(); }
+function rr(x, a, b, w, h, r) { x.beginPath(); x.roundRect(a, b, w, h, r); }
+
+// 时间点（全部从配音的真实停顿来）
+const ASK = ck(0, 2) - 0.05, REPLY = ck(1, 0) + 0.15, SEND = ck(1, 0) + 0.75, READ = SEND + 0.55, TYPE1 = ck(1, 1) + 0.35, STOP = ck(1, 2) - 0.02, TYPE2 = ck(1, 3) - 0.02, PUSH = ck(2, 0) - 0.15, THINK = ck(2, 1) - 0.25, CUT = 0.92;
+
+// ── 恐怖片字卡（C）：开场 0.9 秒 ─────────────
+const HOOK = (() => { const [c, x] = mk(); x.fillStyle = '#070505'; x.fillRect(0, 0, W, H); const g = x.createRadialGradient(540, 880, 50, 540, 940, 900); g.addColorStop(0, 'rgba(120,10,14,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const [t, tx] = mk(); tx.font = '900 360px "Noto Serif SC"'; tx.textAlign = 'center'; tx.fillStyle = '#efe4d2'; tx.fillText('在吗', 520, 1000);
+  const d = tx.getImageData(0, 0, W, H); for (let i = 0; i < d.data.length; i += 4) { const px = (i / 4) % W, py = (i / 4) / W | 0, n = hash(px >> 2, py >> 2) * .6 + hash(px, py) * .4; if (n < .13) d.data[i + 3] = 0; else if (n < .2) d.data[i + 3] *= .5; } tx.putImageData(d, 0, 0);
+  x.save(); x.globalCompositeOperation = 'lighter'; x.globalAlpha = .5; x.filter = 'sepia(1) saturate(6) hue-rotate(-30deg)'; x.drawImage(t, -6, 0); x.restore(); x.drawImage(t, 0, 0);
+  T(x, '？', 985, 800, '900 150px "Noto Serif SC"', '#c4141e', 'center');
+  for (let i = 0; i < 3; i++) { const cx = 420 + i * 120, cy = 1150, len = [120, 210, 150][i]; x.fillStyle = '#b01018'; x.beginPath(); x.arc(cx, cy, 26, 0, 7); x.fill(); x.beginPath(); x.moveTo(cx - 12, cy); x.quadraticCurveTo(cx - 8, cy + len * .6, cx, cy + len); x.quadraticCurveTo(cx + 8, cy + len * .6, cx + 12, cy); x.fill(); x.beginPath(); x.arc(cx, cy + len, 11, 0, 7); x.fill(); }
+  T(x, '23 : 47', 540, 360, '500 46px "Noto Serif SC"', '#b9a58a', 'center', 1, 24);
+  const gd = x.getImageData(0, 0, W, H); for (let i = 0; i < gd.data.length; i += 4) { const n = (hash(i, 5) - .5) * 30; gd.data[i] += n; gd.data[i + 1] += n; gd.data[i + 2] += n; } x.putImageData(gd, 0, 0);
+  const v = x.createRadialGradient(540, 900, 300, 540, 960, 1150); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.8)'); x.fillStyle = v; x.fillRect(0, 0, W, H); return c; })();
+function hook(t) { const k = seg(t, 0, CUT), z = 1.0 + 0.06 * eo(k), fl = t < 0.05 ? 1 : t < 0.09 ? 1.4 : t < 0.12 ? 0.7 : 1;
+  X.save(); X.translate(540, 960); X.scale(z, z); X.translate(-540, -960); X.globalAlpha = Math.min(1, fl); X.drawImage(HOOK, 0, 0); X.restore();
+  if (fl > 1) { X.fillStyle = 'rgba(255,240,230,.25)'; X.fillRect(0, 0, W, H); } }
+
+// ── 聊天界面（A）：按时间长出来 ─────────────
+const AV = (x, ax, ay, col, ch) => { x.fillStyle = col; rr(x, ax, ay, 104, 104, 22); x.fill(); T(x, ch, ax + 52, ay + 70, '700 46px Sans', '#fff', 'center'); };
+function bubbleL(x, y, s, k = 1) { if (k <= 0) return; x.font = '500 50px Sans'; const w = x.measureText(s).width + 68; x.save(); x.translate(176, y + 52); x.scale(k, k); x.translate(-176, -(y + 52)); AV(x, 48, y - 6, '#3a3f4b', '老'); x.fillStyle = '#25272d'; rr(x, 176, y, w, 104, 26); x.fill(); T(x, s, 210, y + 72, '500 50px Sans', '#f4f4f6'); x.restore(); }
+function bubbleR(x, y, s, k = 1, read = 0) { if (k <= 0) return; x.font = '500 50px Sans'; const w = x.measureText(s).width + 68, x0 = 910 - w; x.save(); x.translate(910, y + 52); x.scale(k, k); x.translate(-910, -(y + 52)); AV(x, 928, y - 6, '#5b4bdb', '我'); x.fillStyle = '#5b4bdb'; rr(x, x0, y, w, 104, 26); x.fill(); T(x, s, x0 + 34, y + 72, '500 50px Sans', '#fff'); x.restore(); T(x, '已读', x0 - 18, y + 88, '400 26px Sans', '#6c7380', 'right', read); }
+function typing(x, y, t, k) { if (k <= 0) return; x.save(); x.globalAlpha = k; AV(x, 48, y - 6, '#3a3f4b', '老'); x.fillStyle = '#25272d'; rr(x, 176, y, 200, 104, 26); x.fill(); const ph = (t * 1.25) % 1;
+  for (let i = 0; i < 3; i++) { const u = (ph - i * 0.17 + 1) % 1, b = u < 0.35 ? Math.sin(u / 0.35 * Math.PI) : 0; x.fillStyle = `rgba(${lerp(108, 236, b)},${lerp(115, 238, b)},${lerp(128, 242, b)},1)`; x.beginPath(); x.arc(226 + i * 50, 852 - 852 + y + 52 - 10 * b, 13, 0, 7); x.fill(); } x.restore(); }
+const [UI, ux] = mk();
+function scrollOff(t) { return 906 - 260 * eio(seg(t, ASK, ASK + 0.3)) - 160 * eio(seg(t, SEND, SEND + 0.3)) - 160 * eio(seg(t, TYPE1, TYPE1 + 0.3)); }
+function chat(t) { const x = ux; x.fillStyle = '#0e0f12'; x.fillRect(0, 0, W, H);
+  const typingOn = (t >= TYPE1 && t < STOP) || t >= TYPE2, ty = typingOn ? 1 : 0, off = scrollOff(t);
+  // 消息（贴着底部，新消息把旧的往上推）
+  x.save(); x.translate(0, off - 40);
+  T(x, '昨天 18:02', 540, 410, '400 30px Sans', '#6c7380', 'center'); bubbleL(x, 450, '明天的会改到十点'); bubbleR(x, 610, '好的', 1, 1);
+  const kA = spring(t - ASK); if (t >= ASK) { T(x, '23:47', 540, 830, '400 30px Sans', '#6c7380', 'center', seg(t, ASK, ASK + 0.15)); bubbleL(x, 870, '在吗？', kA); }
+  if (t >= SEND) bubbleR(x, 1030, '在', spring(t - SEND), seg(t, READ, READ + 0.2));
+  typing(x, 1190, t, ty);
+  x.restore();
+  // 状态栏 + 顶栏（盖在消息上面）
+  x.fillStyle = '#0e0f12'; x.fillRect(0, 0, W, 120);
+  T(x, '23:47', 70, 92, '600 40px Sans', '#f2f2f2'); x.fillStyle = '#f2f2f2'; for (let i = 0; i < 4; i++) x.fillRect(850 + i * 16, 82 - i * 7, 10, 10 + i * 7); rr(x, 930, 64, 72, 34, 9); x.strokeStyle = '#f2f2f2'; x.lineWidth = 3; x.stroke(); rr(x, 936, 70, 22, 22, 5); x.fill(); x.fillRect(1004, 74, 5, 14);
+  x.fillStyle = '#16171b'; x.fillRect(0, 120, 1080, 170); T(x, '‹', 50, 230, '300 90px Sans', '#cfd3da'); T(x, '···', 1020, 215, '900 50px Sans', '#cfd3da', 'right'); x.fillStyle = '#24262c'; x.fillRect(0, 289, 1080, 2);
+  T(x, '老板', 540, typingOn ? 210 : 226, '700 50px Sans', '#f4f4f6', 'center'); if (typingOn) T(x, '对方正在输入…', 540, 262, '400 30px Sans', '#8b93a1', 'center');
+  // 输入栏
+  const IY = H - 190; x.fillStyle = '#16171b'; x.fillRect(0, IY, 1080, 190); x.fillStyle = '#24262c'; rr(x, 140, IY + 30, 680, 96, 22); x.fill();
+  x.strokeStyle = '#8b93a1'; x.lineWidth = 5; for (const cx of [82, 890, 990]) { x.beginPath(); x.arc(cx, IY + 78, 34, 0, 7); x.stroke(); } x.fillStyle = '#8b93a1'; x.fillRect(966, IY + 75, 48, 6); x.fillRect(987, IY + 54, 6, 48);
+}
+
+// 这周干过的活：半透明的念头卡（编的举例）
+const THOUGHTS = ['周一那份周报', '那封还没回的邮件', '报价单第 3 版', '下午那句吐槽', 'PPT 第 7 页', '上周的报销', '群里发的那个表情', '周三迟到的五分钟'];
+function thoughts(t) { if (t < THINK) return; THOUGHTS.forEach((s, i) => { const t0 = THINK + 2.0 * (1 - Math.pow(1 - i / THOUGHTS.length, 1.6)), u = t - t0; if (u < 0) return;
+  const a = clamp(u / 0.12) * (1 - seg(u, 0.5, 0.8)) * 0.94; if (a <= 0) return; const ang = (i * 0.618 % 1) * 6.283 + 0.4, r0 = 360 + hash(i, 8) * 160, cx = 540 + Math.cos(ang) * r0 * 0.75, cy = 920 + Math.sin(ang) * r0 * 1.25, z = 0.9 + 0.2 * eo(clamp(u / 0.6)) + 0.1 * hash(i, 9);
+  X.save(); X.globalAlpha = a; X.translate(cx, cy); X.scale(z, z); X.rotate((hash(i, 11) - .5) * .12); X.font = '600 52px Sans'; const w = X.measureText(s).width + 76; X.filter = i % 3 === 2 ? 'blur(2px)' : 'none';
+  X.fillStyle = 'rgba(28,30,38,.86)'; rr(X, -w / 2, -58, w, 108, 22); X.fill(); X.strokeStyle = 'rgba(255,255,255,.14)'; X.lineWidth = 2; X.stroke(); X.fillStyle = i % 2 ? '#ffb15a' : '#e8eaee'; X.textAlign = 'center'; X.fillText(s, 0, 16); X.restore(); }); }
+
+// 字幕
+const CAPS = CJ.CAPS;
+function caption(t) { for (const c of CAPS) { if (t < c.t0 || t > c.t1) continue; const al = clamp((t - c.t0) / .08) * clamp((c.t1 - t) / .08), parts = c.text.split(/(\{[^}]*\})/).filter(Boolean).map(p => p[0] === '{' ? [p.slice(1, -1), '#ffb15a'] : [p, '#fff']);
+  X.save(); X.globalAlpha = al; X.font = '700 52px Sans'; const w = parts.reduce((a, [s]) => a + X.measureText(s).width, 0); X.fillStyle = 'rgba(0,0,0,.6)'; rr(X, 540 - w / 2 - 30, 1716, w + 60, 82, 10); X.fill(); let x = 540 - w / 2; for (const [s, col] of parts) { X.fillStyle = col; X.fillText(s, x, 1774); x += X.measureText(s).width; } X.restore(); } }
+
+const GR = []; for (let k = 0; k < 6; k++) { const [g, gx] = mk(540, 960), d = gx.createImageData(540, 960); for (let i = 0; i < d.data.length; i += 4) { const v = 128 + (hash(i, k) - .5) * 110; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } gx.putImageData(d, 0, 0); GR.push(g); }
+const VIG = (() => { const [v, vx] = mk(); const g = vx.createRadialGradient(W / 2, H * .47, H * .22, W / 2, H * .5, H * .78); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)'); vx.fillStyle = g; vx.fillRect(0, 0, W, H); return v; })();
+const [BL, blx] = mk(), [SH, shx] = mk();
+
+window.render = (t) => {
+  X.setTransform(DPR, 0, 0, DPR, 0, 0); X.globalAlpha = 1; X.filter = 'none'; X.globalCompositeOperation = 'source-over'; X.fillStyle = '#000'; X.fillRect(0, 0, W, H);
+  if (t < CUT) hook(t);
+  else {
+    chat(t);
+    // 镜头：手持的轻微漂移；最后一句推到“正在输入”上
+    const p = eio(seg(t, PUSH, PUSH + 1.6)), z = lerp(1.06, 1.7, p) + 0.03 * seg(t, CUT, PUSH), fx = lerp(540, 330, p), fy = lerp(960, 1190 + 52 + scrollOff(t) - 40, p);
+    const dx = 3 * Math.sin(t * 1.3) + 2 * Math.sin(t * 2.9 + 1), dy = 3 * Math.sin(t * 1.1 + 2) + 2 * Math.sin(t * 2.3);
+    const put = x => { x.save(); x.translate(540 + dx, 960 + dy); x.scale(z, z); x.translate(-fx, -fy); x.drawImage(UI, 0, 0); x.restore(); };
+    // 景深：整张虚，焦点那一条锐
+    blx.setTransform(1, 0, 0, 1, 0, 0); blx.clearRect(0, 0, W, H); blx.filter = `blur(${lerp(7, 12, p)}px)`; put(blx); blx.filter = 'none'; X.filter = `brightness(${lerp(.7, .58, p)})`; X.drawImage(BL, 0, 0); X.filter = 'none';
+    shx.clearRect(0, 0, W, H); put(shx); shx.globalCompositeOperation = 'destination-in';
+    const fyS = lerp(960, 960, p), g = p < 0.5 ? (() => { const gg = shx.createLinearGradient(0, 0, 0, H); gg.addColorStop(0, 'rgba(0,0,0,0)'); gg.addColorStop(.2, 'rgba(0,0,0,1)'); gg.addColorStop(.86, 'rgba(0,0,0,1)'); gg.addColorStop(.94, 'rgba(0,0,0,0)'); return gg; })() : (() => { const gg = shx.createRadialGradient(560, 960, 120, 560, 960, 700 - 160 * p); gg.addColorStop(0, 'rgba(0,0,0,1)'); gg.addColorStop(.55, 'rgba(0,0,0,1)'); gg.addColorStop(1, 'rgba(0,0,0,0)'); return gg; })();
+    shx.fillStyle = g; shx.fillRect(0, 0, W, H); shx.globalCompositeOperation = 'source-over'; X.drawImage(SH, 0, 0);
+    // 正在输入的淡光
+    if ((t >= TYPE1 && t < STOP) || t >= TYPE2) { const gx = 540 + dx + (276 - fx) * z, gy = 960 + dy + (1242 + scrollOff(t) - 40 - fy) * z, rg = X.createRadialGradient(gx, gy, 20, gx, gy, 340 * z / 1.1); rg.addColorStop(0, 'rgba(160,170,255,.14)'); rg.addColorStop(1, 'rgba(160,170,255,0)'); X.fillStyle = rg; X.fillRect(0, 0, W, H); }
+    thoughts(t);
+    // 心跳：四周一圈暗红，跟着心跳一下一下
+    if (t > PUSH) { const bpm = lerp(78, 132, seg(t, PUSH, DUR)), ph = ((t - PUSH) * bpm / 60) % 1, beat = Math.exp(-ph * 7) * seg(t, PUSH, PUSH + 0.8); const vg = X.createRadialGradient(540, 960, 500, 540, 960, 1150); vg.addColorStop(0, 'rgba(120,10,20,0)'); vg.addColorStop(1, `rgba(120,10,20,${0.45 * beat})`); X.fillStyle = vg; X.fillRect(0, 0, W, H); }
+    // 屏幕玻璃的一道反光
+    const sp = X.createLinearGradient(0, 0, W, H); sp.addColorStop(0, 'rgba(255,255,255,.06)'); sp.addColorStop(.35, 'rgba(255,255,255,0)'); X.fillStyle = sp; X.fillRect(0, 0, W, H);
+    caption(t);
+    // 从字卡硬切进来的第一帧：一下白
+    if (t < CUT + 0.035) { X.fillStyle = 'rgba(255,255,255,.35)'; X.fillRect(0, 0, W, H); }
+  }
+  X.globalCompositeOperation = 'overlay'; X.globalAlpha = .14; X.drawImage(GR[step(t, 24) % 6], 0, 0, W, H); X.globalCompositeOperation = 'source-over'; X.globalAlpha = 1; X.drawImage(VIG, 0, 0);
+};
+await document.fonts.ready;
+await Promise.all(['900 40px Sans', '700 40px Sans', '600 40px Sans', '500 40px Sans', '400 40px Sans', '300 40px Sans', '28px Mono', '40px Thin', '900 40px "Noto Serif SC"', '500 40px "Noto Serif SC"'].map(f => document.fonts.load(f, '在吗？老板我已读对方正在输入…昨天明天的会改到十点好的发送周一那份报还没回邮件价单第版下午句吐槽页上报销群里个表情三迟五分钟晚十一点四七两字你了一“”。面显示停又就这几秒经把干过活全想遍')));
+window.render(+(q.get('t') || 0));
+window.READY = true;
+</script></body></html>
