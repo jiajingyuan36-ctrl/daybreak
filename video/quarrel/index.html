@@ -1,0 +1,285 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>楼梯上的机智 · 前 10 秒</title>
+<link rel="stylesheet" href="fonts/noto/900.css">
+<style>
+@font-face{font-family:Sans;src:url(fonts/SourceHanSansCN.woff2) format('woff2');font-weight:250 900}
+@font-face{font-family:Pix;src:url(fonts/unifont.otf)}
+@font-face{font-family:Mono;src:url(fonts/DejaVuSansMono.ttf)}
+@font-face{font-family:Thin;src:url(fonts/InterDisplay-ExtraLight.otf)}
+html,body{margin:0;background:#000;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;object-fit:contain}
+</style></head><body>
+<canvas id="c"></canvas>
+<script type="module">
+// 第四期前 10 秒：像素格斗讲故事，数字故障只出现在“脑子断线”和转场，全息脑扫描是“脑子里面”，电影片头管调色、颗粒、推镜和结尾片名。
+const q = new URLSearchParams(location.search), W = 1080, H = 1920, DPR = +(q.get('dpr') || devicePixelRatio || 1);
+const cv = document.getElementById('c'); cv.width = W * DPR; cv.height = H * DPR; const X = cv.getContext('2d');
+const TL = await (await fetch('timeline.json')).json(); window.DUR = TL.DUR;
+const { PUNCH, DIALOG, CRASH, SCAN, R2, RELIGHT, SHRINK, POWER, HITS, KO, CUT, LIGHT, TITLE, CAPS } = TL;
+
+// ── 工具 ─────────────────────────────
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, u) => a + (b - a) * u;
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const eo = u => 1 - Math.pow(1 - u, 3), eio = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2, back = u => 1 + 2.7 * Math.pow(u - 1, 3) + 1.7 * Math.pow(u - 1, 2);
+const hash = (a, b = 0) => { let h = Math.imul(a * 374761393 + b * 668265263, 1274126177); h ^= h >>> 13; h = Math.imul(h, 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+const step = (t, fps) => Math.floor(t * fps + 1e-6);   // 像素层按 12 fps 换姿势
+
+// ── 调色板（四种风格共用一套）──────────────
+const C = { ink: '#06070d', navy: '#10122a', deep: '#1a1c3e', cyan: '#5ad8ff', cyanD: '#1e6f8f', red: '#ff3b5c', redD: '#7a1028', amber: '#ffb15a', yel: '#ffd23f', white: '#f4f0e6', skin: '#f0b48a', skinD: '#c98563', hair: '#24160f', grn: '#3fe08a' };
+
+// ── 像素层：270×480 逻辑分辨率，放大 4 倍 ─────────────
+const LW = 270, LH = 480, [P, px] = mk(LW, LH); px.imageSmoothingEnabled = false;
+const FLOOR = 318;
+// 背景 1：夜里的城市（吵架那间屋子窗外）
+const [BG1, b1] = mk(LW, LH); (() => { const x = b1; x.fillStyle = C.ink; x.fillRect(0, 0, LW, LH);
+  for (let i = 0; i < 90; i++) { x.fillStyle = hash(i, 1) < 0.15 ? C.cyan : '#2a2c5a'; x.fillRect(hash(i, 2) * LW | 0, 40 + hash(i, 3) * 200 | 0, 1, 1); }
+  for (let i = 0; i < 12; i++) { const bw = 16 + hash(i, 4) * 22 | 0, bh = 50 + hash(i, 5) * 120 | 0, bx = i * 24 - 8; x.fillStyle = i % 2 ? '#13143a' : '#191a46'; x.fillRect(bx, FLOOR - bh, bw, bh);
+    for (let yy = FLOOR - bh + 6; yy < FLOOR - 8; yy += 7) for (let xx = bx + 3; xx < bx + bw - 3; xx += 5) if (hash(xx, yy) < 0.28) { x.fillStyle = hash(yy, xx) < 0.25 ? C.amber : '#3b3a78'; x.fillRect(xx, yy, 2, 3); } }
+  x.fillStyle = '#16122e'; x.fillRect(0, FLOOR, LW, LH - FLOOR);
+  for (let yy = FLOOR + 3, k = 0; yy < LH; yy += 4 + k++) { x.fillStyle = '#221a44'; x.fillRect(0, yy, LW, 1); }
+  for (let xx = -60; xx < LW + 60; xx += 22) for (let yy = FLOOR; yy < LH; yy++) { x.fillStyle = '#221a44'; x.fillRect(xx + (yy - FLOOR) * ((xx - LW / 2) / 110) | 0, yy, 1, 1); } })();
+// 背景 2：浴室瓷砖
+const [BG2, b2] = mk(LW, LH); (() => { const x = b2; x.fillStyle = '#0a1a26'; x.fillRect(0, 0, LW, LH);
+  for (let yy = 30; yy < FLOOR; yy += 18) for (let xx = 0; xx < LW; xx += 18) { x.fillStyle = hash(xx, yy) < 0.08 ? '#1f4a5e' : '#13303f'; x.fillRect(xx + 1, yy + 1, 16, 16); x.fillStyle = '#1b4152'; x.fillRect(xx + 1, yy + 1, 16, 1); }
+  // 花洒
+  x.fillStyle = '#8aa6b2'; x.fillRect(196, 30, 3, 34); x.fillRect(176, 62, 34, 5); x.fillStyle = '#5e7884'; x.fillRect(176, 67, 34, 2); for (let i = 0; i < 8; i++) { x.fillStyle = '#0a1a26'; x.fillRect(179 + i * 4, 67, 1, 1); }
+  // 雾气带
+  for (let i = 0; i < 260; i++) { x.fillStyle = 'rgba(160,220,240,.10)'; x.fillRect(hash(i, 7) * LW | 0, 40 + hash(i, 8) * 140 | 0, 3 + hash(i, 9) * 9 | 0, 1); }
+  x.fillStyle = '#0d2230'; x.fillRect(0, FLOOR, LW, LH - FLOOR); for (let xx = 0; xx < LW; xx += 12) for (let yy = FLOOR; yy < LH; yy += 12) { x.fillStyle = '#122c3b'; x.fillRect(xx + 1, yy + 1, 10, 10); } })();
+
+// 人物：用“格”画，u = 5 逻辑像素
+const U = 7;
+const ME = { shirt: '#3d5af1', shirtD: '#2a3db0', pants: '#7a3cff', shoe: '#0d0b1a' }, FOE = { shirt: '#e8364f', shirtD: '#a81f36', pants: '#3a2a5a', shoe: '#0d0b1a' };
+function fighter(x0, dir, pal, pose, t, o = {}) {
+  const lean = o.lean || 0, by = o.bob || 0, sk = o.skin || C.skin;
+  const R = (ax, ay, w, h, col) => { const xx = dir > 0 ? x0 + ax * U : x0 - (ax + w) * U; const sh = lean * (-ay) * U * 0.09; px.fillStyle = col; px.fillRect(Math.round(xx + sh * dir), Math.round(FLOOR + ay * U + by), Math.round(w * U), Math.round(h * U)); };
+  // 后手（躲在身后）
+  if (pose === 'idle' || pose === 'shout') { R(-1.2, -8.6, 1.4, 3.2, pal.shirtD); R(0.6, -10.2, 1.4, 1.4, C.skinD); }
+  // 腿
+  const st = pose === 'punch' ? 1 : 0;
+  R(-3 - st, -4, 2, 3.4, pal.pants); R(1 + st, -4, 2, 3.4, pal.pants); R(-3.6 - st, -0.8, 2.8, 0.8, pal.shoe); R(1 + st, -0.8, 2.8, 0.8, pal.shoe);
+  // 身体
+  R(-3, -9, 6, 5.2, pal.shirt); R(2, -9, 1, 5.2, pal.shirtD); R(-3, -9, 6, 0.4, 'rgba(255,255,255,.25)');
+  // 头
+  R(-2, -13, 4.6, 4, sk); R(1.8, -13, 0.8, 4, C.skinD);
+  R(-2.6, -14, 5.2, 1.4, C.hair); R(-2.6, -13, 1.3, 2.6, C.hair);
+  if (pose === 'hit' || pose === 'ko') { R(1.3, -11.8, 1, 0.3, '#2a1010'); R(1.3, -11.2, 1, 0.3, '#2a1010'); }
+  else { R(1.4, -11.8, 0.6, 0.9, '#120a08'); }
+  if (pose === 'shout' || pose === 'punch' && pal === FOE) { R(1.6, -10.1, 1, 0.7, '#5a1010'); }
+  // 前手
+  if (pose === 'idle' || pose === 'shout') { R(1.6, -8.6, 2.2, 1.4, pal.shirt); R(3.2, -10.2, 1.5, 1.5, sk); }
+  if (pose === 'punch') { R(1.6, -8.8, 5.4, 1.4, pal.shirt); R(6.8, -9.2, 2, 2, sk); R(-1, -8.6, 2, 1.4, pal.shirtD); }
+  if (pose === 'hit') { R(0.2, -12.6, 1.4, 1.4, sk); R(-1.6, -12.2, 1.4, 1.4, C.skinD); R(0.2, -11.2, 1.2, 2.6, pal.shirt); }
+  if (pose === 'power') { R(-4.2, -8.4, 1.3, 3.6, pal.shirtD); R(-4.2, -4.9, 1.4, 1.4, sk); R(3, -8.4, 1.3, 3.6, pal.shirtD); R(3, -4.9, 1.4, 1.4, sk); }
+}
+function ptext(s, x, y, size, col, al = 'center', out = C.ink) { px.font = `${size}px Pix`; px.textAlign = al; px.textBaseline = 'alphabetic'; px.fillStyle = out; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) px.fillText(s, x + dx, y + dy); px.fillStyle = col; px.fillText(s, x, y); }
+function hpbar(x0, val, ghost, col, flip, name) { const w = 112; px.fillStyle = C.white; px.fillRect(x0 - 1, 13, w + 2, 10); px.fillStyle = C.ink; px.fillRect(x0, 14, w, 8); px.fillStyle = C.redD; px.fillRect(x0 + 1, 15, w - 2, 6);
+  const gw = (w - 2) * ghost | 0, vw = (w - 2) * val | 0; px.fillStyle = C.white; px.fillRect(flip ? x0 + w - 1 - gw : x0 + 1, 15, gw, 6); px.fillStyle = col; px.fillRect(flip ? x0 + w - 1 - vw : x0 + 1, 15, vw, 6); px.fillStyle = 'rgba(255,255,255,.35)'; px.fillRect(flip ? x0 + w - 1 - vw : x0 + 1, 15, vw, 1);
+  ptext(name, flip ? x0 + w : x0, 38, 16, C.white, flip ? 'right' : 'left'); }
+
+// ── 全息脑：预先生成点云 ─────────────
+const BR = []; for (let i = 0; i < 7000; i++) { const u = hash(i, 11) * 2 - 1, th = hash(i, 12) * Math.PI * 2, r = Math.sqrt(1 - u * u); let a = r * Math.cos(th), b = u, c = r * Math.sin(th); const hemi = a > 0 ? 1 : -1;
+  a = a * 0.62 + hemi * 0.07; b *= 0.72; if (b < -0.35 && c < 0.1) b = -0.35 + (b + 0.35) * 0.3; const g = Math.sin(c * 13 + b * 7) * Math.sin(b * 11 - c * 5) * 0.035; a += g * hemi; b += g;
+  BR.push([a, b, c, c > 0.55 && b > -0.2, hash(i, 13)]); }
+function brain(t, cx, cy, sc, a, reveal, pfcOn) {
+  const yaw = -0.75 + 0.22 * (t - SCAN), pit = 0.16, cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit);
+  const pr = (p0, p1, p2) => { const x1 = p0 * cyw + p2 * syw; let z1 = -p0 * syw + p2 * cyw; const y1 = p1 * cp - z1 * sp; z1 = p1 * sp + z1 * cp; const f = 3.2 / (3.2 + z1); return [cx + x1 * sc * f, cy - y1 * sc * f, z1]; };
+  const top = cy - sc * 0.9, lim = top + reveal * sc * 1.9, sz = Math.max(1.6, sc / 150);
+  for (const [p0, p1, p2, isP, rr] of BR) { const [sx, sy, z] = pr(p0, p1, p2); if (sy > lim) continue; const d = (1 - z) * 0.5;
+    if (isP) X.fillStyle = pfcOn > 0.5 ? `rgba(150,240,255,${a * (0.5 + d * 0.5)})` : `rgba(255,70,95,${a * (0.18 + 0.12 * (rr > 0.5 + 0.4 * Math.sin(t * 30)))})`;
+    else X.fillStyle = `rgba(90,216,255,${a * (0.16 + d * 0.5)})`; X.fillRect(sx, sy, sz, sz); }
+  // 扫描线
+  if (reveal < 1) { X.fillStyle = `rgba(150,240,255,${a})`; X.fillRect(cx - sc * 1.2, lim, sc * 2.4, 2); X.fillStyle = `rgba(90,216,255,${a * 0.12})`; X.fillRect(cx - sc * 1.2, lim - 40, sc * 2.4, 40); }
+  return { pfc: pr(0.05, 0.25, 0.92), amy: pr(0.3, -0.25, 0.15) };
+}
+
+// ── 颗粒（电影层）：预生成 6 张，按帧轮换 ─────────────
+const GR = []; for (let k = 0; k < 6; k++) { const [g, gx] = mk(540, 960), d = gx.createImageData(540, 960); for (let i = 0; i < d.data.length; i += 4) { const v = 128 + (hash(i, k) - 0.5) * 120; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } gx.putImageData(d, 0, 0); GR.push(g); }
+const VIG = (() => { const [v, vx] = mk(W, H); const g = vx.createRadialGradient(W / 2, H * 0.48, H * 0.22, W / 2, H * 0.5, H * 0.78); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.62)'); vx.fillStyle = g; vx.fillRect(0, 0, W, H); return v; })();
+
+// ── 文字 ─────────────────────────────
+function T(s, x, y, font, col, al = 'center', a = 1, ls = 0) { if (a <= 0) return; X.save(); X.globalAlpha *= a; X.font = font; X.fillStyle = col; X.textAlign = al; X.textBaseline = 'alphabetic'; X.letterSpacing = ls + 'px'; X.fillText(s, x, y); X.restore(); }
+function caption(t, y, onBar) { for (let i = 0; i < CAPS.length; i++) { const [a, b, s] = CAPS[i], nx = CAPS[i + 1] ? CAPS[i + 1][0] - 0.12 : 99, end = Math.min(nx, b + 0.4); if (t < a - 0.06 || t > end) continue;
+    const al = clamp((t - a + 0.06) / 0.1) * clamp((end - t) / 0.1); X.save(); X.globalAlpha = al; X.font = '700 50px Sans'; X.textAlign = 'center';
+    if (!onBar) { X.fillStyle = 'rgba(6,7,13,.55)'; const w = X.measureText(s).width + 56; X.beginPath(); X.roundRect(540 - w / 2, y - 52, w, 76, 8); X.fill(); }
+    X.fillStyle = C.white; X.fillText(s, 540, y); X.restore(); } }
+
+// ── 故障：对当前画面做切片、通道错位 ─────────────
+const [SN, snx] = mk(W * DPR, H * DPR);
+function glitch(t, amt, seed) { if (amt <= 0) return; snx.clearRect(0, 0, SN.width, SN.height); snx.drawImage(cv, 0, 0); const f = step(t, 20) + seed * 97;
+  X.save(); X.setTransform(1, 0, 0, 1, 0, 0);
+  // RGB 硬错位
+  const o = Math.round(18 * amt * DPR); X.globalCompositeOperation = 'lighter'; X.globalAlpha = 0.55 * amt;
+  X.drawImage(SN, -o, 0); X.globalCompositeOperation = 'difference'; X.globalAlpha = 0.25 * amt; X.drawImage(SN, o, 0);
+  X.globalCompositeOperation = 'source-over'; X.globalAlpha = 1;
+  // 横条错位
+  const n = 4 + Math.round(10 * amt); for (let i = 0; i < n; i++) { const yy = Math.round(hash(f, i) * SN.height), hh = Math.round((6 + hash(f, i + 50) * 70 * amt) * DPR), dx = Math.round((hash(f, i + 99) - 0.5) * 320 * amt * DPR);
+    X.drawImage(SN, 0, yy, SN.width, hh, dx, yy, SN.width, hh); if (hash(f, i + 7) < 0.35) { X.fillStyle = hash(f, i + 3) < 0.5 ? 'rgba(255,59,92,.55)' : 'rgba(90,216,255,.45)'; X.fillRect(0, yy, SN.width, Math.max(DPR, hh / 6)); } }
+  // 8×8 压缩块
+  for (let i = 0; i < 18 * amt; i++) { const bs = 24 * DPR, bx = Math.floor(hash(f, i + 200) * SN.width / bs) * bs, by = Math.floor(hash(f, i + 300) * SN.height / bs) * bs; X.drawImage(SN, bx + bs * 2, by, bs, bs, bx, by, bs * (1 + (hash(f, i) * 4 | 0)), bs); }
+  X.restore(); }
+
+// ── 场景 A：像素格斗（0 – CUT）─────────────
+function sceneGame(t) {
+  const r2 = t >= R2 + 0.1;
+  px.drawImage(r2 ? BG2 : BG1, 0, 0);
+  // 雨
+  if (r2) for (let i = 0; i < 110; i++) { const sp = 260 + hash(i, 21) * 120, xx = (hash(i, 22) * LW + (t - R2) * 18) % LW | 0, yy = ((hash(i, 23) * 400 + (t - R2) * sp) % 300) + 66 | 0; px.fillStyle = hash(i, 24) < 0.3 ? '#cdeffc' : '#4a9ab8'; px.fillRect(xx, yy, 1, 4); }
+  const f12 = step(t, 12), bob = f12 % 6 < 3 ? 0 : 1;
+  // —— 我
+  let meX = 62, mePose = 'idle', meLean = 0;
+  if (t >= PUNCH - 0.02 && t < R2) { mePose = 'hit'; const k = seg(t, PUNCH, PUNCH + 0.16); meX = 62 - 16 * eo(k) + (t > PUNCH + 0.16 ? 4 * eo(seg(t, PUNCH + 0.16, PUNCH + 0.5)) : 0); meLean = -1.6 * eo(k) * (1 - 0.5 * seg(t, PUNCH + 0.3, PUNCH + 0.9)); }
+  if (t >= R2 && t < POWER) mePose = 'idle';
+  if (t >= POWER && t < HITS[0] - 0.08) mePose = 'power';
+  if (t >= HITS[0] - 0.08 && t < KO + 0.1) { const k = HITS.findLastIndex(h => t >= h - 0.08); mePose = (t - HITS[Math.max(0, k)]) < 0.12 ? 'punch' : 'idle'; meX = 62 + 40 * eo(seg(t, HITS[0] - 0.1, HITS[0])); }
+  if (t >= KO + 0.1) { mePose = 'idle'; meX = 102; }
+  // —— 对方
+  let foX = 208, foPose = 'idle', foLean = 0, foRot = 0;
+  if (t >= 0.4 && t < PUNCH - 0.06) { foPose = 'shout'; }
+  if (t >= PUNCH - 0.06 && t < PUNCH + 0.3) { foPose = 'punch'; foX = 208 - 40 * eo(seg(t, PUNCH - 0.12, PUNCH)); }
+  if (t >= PUNCH + 0.3 && t < R2) { foX = 168 + 14 * eo(seg(t, PUNCH + 0.3, PUNCH + 0.7)); }
+  if (t >= R2) foX = 196;
+  for (const h of HITS) if (t >= h && t < h + 0.2) { foPose = 'hit'; foLean = -1.4; foX = 196 + 6 * eo(seg(t, h, h + 0.1)) + (HITS.indexOf(h) * 5); }
+  if (t >= HITS[3] + 0.2 && t < KO) { foX = 216; foPose = 'hit'; }
+  if (t >= KO) { foPose = 'ko'; const kk = seg(t, KO, KO + 0.6); foRot = 2.4 * eo(kk); foX = 216 + 190 * eo(kk); }
+  // 气场
+  if (t >= POWER && t < HITS[0]) { const k = (t - POWER) * 3 % 1; px.strokeStyle = `rgba(90,216,255,${1 - k})`; px.lineWidth = 1; for (let j = 0; j < 2; j++) { const rr = 14 + ((k + j * 0.5) % 1) * 44; px.strokeRect(meX - rr, FLOOR - 40 - rr * 0.9, rr * 2, rr * 1.9 + 40); } for (let i = 0; i < 14; i++) { px.fillStyle = C.cyan; px.fillRect(meX - 20 + hash(i, f12) * 40 | 0, FLOOR - 8 - ((hash(i, 31) * 80 + (t - POWER) * 120) % 80) | 0, 1, 3); } }
+  fighter(meX, 1, ME, mePose, t, { bob: mePose === 'idle' ? bob : 0, lean: meLean });
+  if (foRot > 0) { // 倒地：先画到小画布再转
+    const [s, sx] = mk(120, 120); const keep = px; const tmp = { fillStyle: '' };
+    px.save(); px.translate(foX, FLOOR); px.translate(0, -60 * Math.sin(Math.min(1, foRot / 2.4) * Math.PI)); px.rotate(foRot * Math.PI / 2); px.translate(-foX, -FLOOR); fighter(foX, -1, FOE, 'ko', t, {}); px.restore();
+  } else fighter(foX, -1, FOE, foPose, t, { bob: foPose === 'idle' ? (bob + 1) % 2 : 0, lean: foLean });
+  // 拳风 + 冲击星
+  const star = (cx, cy, k, col) => { if (k <= 0 || k >= 1) return; const n = 10; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + 0.3, r = 6 + 26 * eo(k); px.fillStyle = i % 2 ? col : C.white; px.fillRect(cx + Math.cos(a) * r | 0, cy + Math.sin(a) * r | 0, 3, 3); } if (k < 0.35) { px.fillStyle = C.white; px.fillRect(cx - 7, cy - 7, 14, 14); px.fillStyle = col; px.fillRect(cx - 4, cy - 4, 8, 8); } };
+  star(112, 254, seg(t, PUNCH, PUNCH + 0.3), C.yel);
+  HITS.forEach((h, i) => star(168 + i * 4, 254 - i * 6, seg(t, h, h + 0.26), i % 2 ? C.cyan : C.yel));
+  star(206, 248, seg(t, KO, KO + 0.4), C.red);
+  // HUD
+  const meHP = t < PUNCH ? 1 : t < POWER ? lerp(1, 0.07, eo(seg(t, PUNCH, PUNCH + 0.12))) : lerp(0.07, 1, eo(seg(t, POWER, POWER + 0.5)));
+  const meGhost = t < PUNCH ? 1 : t < POWER ? lerp(1, 0.07, eio(seg(t, PUNCH + 0.25, PUNCH + 0.8))) : meHP;
+  const foHP = t < HITS[0] ? 1 : t < KO ? 1 - 0.22 * (HITS.filter(h => t >= h).length) : 0;
+  const foGhost = t < HITS[0] ? 1 : lerp(1, foHP, eio(seg(t, HITS[0] + 0.1, KO + 0.3)));
+  hpbar(10, meHP, Math.max(meHP, meGhost), meHP < 0.2 && f12 % 4 < 2 ? C.white : C.yel, false, '你');
+  hpbar(148, foHP, Math.max(foHP, foGhost), C.yel, true, '对方');
+  ptext(r2 ? 'R2' : 'R1', LW / 2, 22, 16, C.white);
+  // 对方的话：一个字一个字蹦出来
+  if (t >= 0.42 && t < PUNCH + 0.55) { const s = '你什么意思？', n = Math.min(s.length, Math.floor((t - 0.42) / 0.13) + 1), shake = t > PUNCH - 0.1 ? (hash(f12, 3) - 0.5) * 4 : 0, a = t > PUNCH + 0.35 ? 0 : 1;
+    if (a) { px.fillStyle = C.white; px.fillRect(126, 168, 132, 26); px.fillStyle = C.ink; px.fillRect(128, 170, 128, 22); px.fillStyle = C.white; px.fillRect(206, 194, 6, 4); px.fillRect(210, 198, 3, 3); ptext(s.slice(0, n), 192 + shake, 188, 16, C.yel); } }
+  // 伤害数字
+  const pop = (s, x, y, t0, col, sz = 16, life = 0.7) => { const k = t - t0; if (k < 0 || k > life) return; ptext(s, x, y - 26 * eo(clamp(k / 0.5)), sz, col); };
+  pop('-999', 58, 200, PUNCH + 0.04, C.red, 16);
+  pop('你先把话说完！', 176, 196, HITS[0], C.yel, 16, 0.23); pop('我哪句说错了？', 176, 196, HITS[1], C.white, 16, 0.23); pop('-2999', 214, 206, HITS[2], C.red, 16, 0.23); pop('-9999', 200, 200, HITS[3], C.red, 32, 0.9);
+  // ROUND 卡
+  if (t < 0.9) { const a = 1 - seg(t, 0.62, 0.86); if (a > 0) { ptext('ROUND 1', LW / 2, 106, 32, C.white); ptext('吵架', LW / 2, 130, 16, C.cyan); } }
+  if (t >= R2 + 0.43 && t < POWER + 0.3) { const k = back(seg(t, R2 + 0.43, R2 + 0.6)), a = 1 - seg(t, POWER + 0.05, POWER + 0.28); if (a > 0) { px.save(); px.globalAlpha = a; px.translate(LW / 2, 172); px.scale(k, k); ptext('ROUND 2', 0, 0, 32, C.white); ptext('浴室', 0, 24, 16, C.cyan); px.restore(); } }
+  if (t >= POWER + 0.1 && t < HITS[0] - 0.1) { if (f12 % 3 < 2 || t > POWER + 0.4) ptext('连招已解锁', LW / 2, 178, 16, C.grn); }
+  // 我：对话框
+  if (t >= DIALOG && t < CRASH + 0.32) { const k = back(seg(t, DIALOG, DIALOG + 0.12)); px.save(); px.translate(LW / 2, 384); px.scale(1, k); px.translate(-LW / 2, -384);
+    px.fillStyle = C.white; px.fillRect(14, 356, LW - 28, 58); px.fillStyle = C.navy; px.fillRect(16, 358, LW - 32, 54); px.fillStyle = C.deep; px.fillRect(16, 358, LW - 32, 2);
+    ptext('你', 26, 378, 16, C.yel, 'left', C.navy);
+    let s = ['', '我', '我…', '我……'][(t >= DIALOG + 0.14) + (t >= DIALOG + 0.42) + (t >= DIALOG + 0.62)];
+    if (t >= CRASH) s = [...'▓▒#@?█'].map((c, i) => [...'▓▒#@?█░¿'][(hash(step(t, 24), i) * 8) | 0]).join('');
+    ptext(s, 26, 400, 16, t >= CRASH ? C.red : C.white, 'left', C.navy);
+    if (t < CRASH && step(t, 4) % 2) { px.fillStyle = C.white; px.fillRect(26 + px.measureText(s).width + 3, 388, 7, 14); }
+    px.restore(); }
+  // K.O.（第一次：我被 KO 不出字；第二次：打回去）
+  if (t >= KO) { const k = back(seg(t, KO, KO + 0.18)); px.save(); px.translate(LW / 2, 120); px.scale(2.4 * k, 2.6 * k); ptext('K.O.', 0, 0, 32, C.red); px.restore(); px.fillStyle = C.yel; px.fillRect(40, 50, (LW - 80) * eo(seg(t, KO + 0.08, KO + 0.3)), 2); px.fillRect(40, 132, (LW - 80) * eo(seg(t, KO + 0.08, KO + 0.3)), 2); }
+}
+
+// ── 场景 B：楼梯（电影片头）─────────────
+const STAIR = (() => { const [c, x] = mk(W, H); x.fillStyle = '#05060a'; x.fillRect(0, 0, W, H);
+  const vx = 600, vy = 520, steps = 16, base = 1720;
+  for (let i = 0; i < steps; i++) { const t0 = i / steps, t1 = (i + 1) / steps, y0 = base - Math.pow(t0, 0.72) * (base - vy - 40), y1 = base - Math.pow(t1, 0.72) * (base - vy - 40), w0 = 1100 * (1 - t0 * 0.84), w1 = 1100 * (1 - t1 * 0.84), c0 = 470 + (vx - 470) * t0, c1 = 470 + (vx - 470) * t1, ym = y0 - (y0 - y1) * 0.45;
+    let l = 10 + i * 2.6; x.fillStyle = `rgb(${l | 0},${l + 1 | 0},${l + 4 | 0})`; x.beginPath(); x.moveTo(c0 - w0 / 2, y0); x.lineTo(c0 + w0 / 2, y0); x.lineTo(c0 + w0 / 2, ym); x.lineTo(c0 - w0 / 2, ym); x.fill();
+    l = 26 + i * 6.5; x.fillStyle = `rgb(${l + 10 | 0},${l + 3 | 0},${l - 6 | 0})`; x.beginPath(); x.moveTo(c0 - w0 / 2, ym); x.lineTo(c0 + w0 / 2, ym); x.lineTo(c1 + w1 / 2, y1); x.lineTo(c1 - w1 / 2, y1); x.fill();
+    x.fillStyle = `rgba(255,190,120,${0.05 + i * 0.013})`; x.fillRect(c0 - w0 / 2, ym - 2, w0, 2); }
+  // 两侧墙
+  x.fillStyle = 'rgba(0,0,0,.55)'; x.beginPath(); x.moveTo(0, 0); x.lineTo(410, 470); x.lineTo(410, 560); x.lineTo(0, 1760); x.fill(); x.beginPath(); x.moveTo(W, 0); x.lineTo(790, 470); x.lineTo(790, 560); x.lineTo(W, 1760); x.fill();
+  return { c, vx, vy }; })();
+function sceneStair(t) {
+  const k = t - CUT, push = 1 + 0.07 * eio(clamp(k / 3.4)); X.save(); X.translate(600, 640); X.scale(push, push); X.translate(-600, -640);
+  X.drawImage(STAIR.c, 0, 0, W, H);
+  // 门缝灯：亮起有一下闪
+  const on = t < LIGHT ? 0 : t < LIGHT + 0.05 ? 0.6 : t < LIGHT + 0.1 ? 0.15 : t < LIGHT + 0.16 ? 1 : 1, fl = on * (0.94 + 0.06 * Math.sin(t * 9));
+  if (on > 0) { const { vx, vy } = STAIR; X.fillStyle = `rgba(255,214,160,${fl})`; X.fillRect(vx - 78, vy - 300, 156, 330);
+    X.globalCompositeOperation = 'lighter'; const g = X.createRadialGradient(vx, vy - 120, 10, vx, vy - 60, 900); g.addColorStop(0, `rgba(255,178,96,${0.6 * fl})`); g.addColorStop(1, 'rgba(255,178,96,0)'); X.fillStyle = g; X.fillRect(0, 0, W, H);
+    X.fillStyle = `rgba(255,190,120,${0.07 * fl})`; X.beginPath(); X.moveTo(vx - 78, vy + 30); X.lineTo(vx + 78, vy + 30); X.lineTo(900, H); X.lineTo(240, H); X.fill();
+    // 光里的灰尘
+    for (let i = 0; i < 60; i++) { const yy = vy + 60 + ((hash(i, 41) * 1100 + k * 24 * (0.5 + hash(i, 42))) % 1100), xx = 330 + hash(i, 43) * 520 + Math.sin(k + i) * 10; X.fillStyle = `rgba(255,220,170,${0.35 * fl * hash(i, 44)})`; X.fillRect(xx, yy, 2.5, 2.5); }
+    X.globalCompositeOperation = 'source-over'; }
+  // 像素小人：一步步往上走（像素层的人物放进电影光里）
+  const walk = clamp((t - LIGHT - 0.4) / 3.0), sx = lerp(470, 560, walk), sy = lerp(1560, 1200, eio(walk)), u = 10;
+  const fr = step(t, 6) % 2, Rr = (ax, ay, w, h, col) => { X.fillStyle = col; X.fillRect(Math.round(sx + ax * u), Math.round(sy + ay * u), Math.round(w * u), Math.round(h * u)); };
+  const dim = '#090a12', rim = on ? 'rgba(255,190,120,.9)' : dim;
+  Rr(-3, -9, 6, 5, dim); Rr(-2, -13, 4.5, 4, dim); Rr(-2.6, -14, 5.2, 1.4, dim); Rr(-3, -4, 2, 4 - fr, dim); Rr(1, -4, 2, 3 + fr, dim);
+  Rr(-2, -14.2, 4.6, 0.3, rim); Rr(2.2, -13, 0.3, 4, rim); Rr(2.7, -9, 0.3, 5, rim);
+  X.restore();
+}
+
+// ── 主渲染 ─────────────────────────────
+window.render = (t) => {
+  X.setTransform(DPR, 0, 0, DPR, 0, 0); X.globalAlpha = 1; X.globalCompositeOperation = 'source-over'; X.filter = 'none'; X.fillStyle = C.ink; X.fillRect(0, 0, W, H);
+  if (t < CUT) {
+    sceneGame(t);
+    // 镜头：慢推 + 挨打震动；扫描时冻结变暗
+    let sh = 0, shy = 0; const sk = (t0, d, a) => { const k = seg(t, t0, t0 + d); if (k > 0 && k < 1) { const f = step(t, 30); sh += (hash(f, 1) - 0.5) * a * (1 - k); shy += (hash(f, 2) - 0.5) * a * (1 - k); } };
+    sk(PUNCH, 0.32, 34); HITS.forEach(h => sk(h, 0.16, 18)); sk(KO, 0.4, 40);
+    const push = 1 + 0.035 * clamp(t / CUT) + 0.04 * eio(seg(t, KO + 0.1, CUT)), scanDim = t >= CRASH + 0.15 && t < R2 + 0.1 ? 1 : 0;
+    X.save(); X.translate(540 + sh, 960 + shy); X.scale(push, push); X.translate(-540, -960); X.imageSmoothingEnabled = false;
+    if (scanDim) X.filter = `grayscale(1) brightness(${lerp(1, 0.32, seg(t, CRASH + 0.15, CRASH + 0.45))})`;
+    X.drawImage(P, 0, 0, W, H); X.filter = 'none'; X.restore();
+    // 像素栅格（细细一层，像屏幕）
+    X.fillStyle = 'rgba(0,0,0,.16)'; for (let yy = 3; yy < H; yy += 4) X.fillRect(0, yy, W, 1);
+    // 挨打白闪
+    if (t >= PUNCH && t < PUNCH + 0.05) { X.fillStyle = 'rgba(255,255,255,.75)'; X.fillRect(0, 0, W, H); }
+    for (const h of HITS) if (t >= h && t < h + 0.034) { X.fillStyle = 'rgba(255,255,255,.35)'; X.fillRect(0, 0, W, H); }
+    if (t >= KO && t < KO + 0.05) { X.fillStyle = 'rgba(255,59,92,.45)'; X.fillRect(0, 0, W, H); }
+    // —— 全息：脑子里面
+    if (t >= SCAN && t < SHRINK + 0.6 || t >= SHRINK + 0.6) {
+      const inA = seg(t, SCAN, SCAN + 0.25), reveal = eio(seg(t, SCAN, SCAN + 0.6)), on = t >= RELIGHT, kS = eio(seg(t, SHRINK, SHRINK + 0.3));
+      const cx = lerp(540, 540, kS), cy = lerp(860, 118, kS), sc = lerp(340, 40, kS), a = inA;
+      if (a > 0) { X.save(); if (kS < 1) { X.fillStyle = `rgba(4,10,18,${0.55 * (1 - kS) * a})`; X.fillRect(0, 0, W, H); }
+        const pts = brain(t, cx, cy, sc, a, reveal, on);
+        if (kS < 0.05) { // 标注
+          const la = (t0) => clamp((t - t0) / 0.18) * (1 - kS * 20);
+          const lab = (ax, ay, lx, ly, t1, t2, col, al, t0) => { const aa = la(t0); if (aa <= 0) return; X.globalAlpha = aa; X.strokeStyle = col; X.lineWidth = 2; X.beginPath(); X.moveTo(ax, ay); X.lineTo(lx, ly); X.lineTo(lx + (al === 'left' ? 300 : -300), ly); X.stroke(); X.fillStyle = col; X.beginPath(); X.arc(ax, ay, 6, 0, 7); X.fill(); X.globalAlpha = 1;
+            T(t1, lx, ly - 20, '700 46px Sans', '#eafcff', al, aa); T(t2, lx, ly + 44, '28px Mono', col, al, aa); };
+          if (!on) { X.strokeStyle = `rgba(255,70,95,${0.9 * la(SCAN + 0.35)})`; X.lineWidth = 2.5; X.setLineDash([12, 9]); X.beginPath(); X.ellipse(pts.pfc[0], pts.pfc[1], 150, 118, -0.3, 0, 7); X.stroke(); X.setLineDash([]); }
+          lab(pts.pfc[0] - 70, pts.pfc[1] - 50, 110, 470, '前额叶', on ? 'PFC · 上线 ▲' : 'PFC · 掉线 ▼', on ? C.cyan : C.red, 'left', SCAN + 0.35);
+          const ag = X.createRadialGradient(pts.amy[0], pts.amy[1], 0, pts.amy[0], pts.amy[1], 95 * (1 + 0.15 * Math.sin(t * 14))); ag.addColorStop(0, `rgba(255,150,40,${0.95 * a})`); ag.addColorStop(0.3, `rgba(255,90,40,${0.45 * a})`); ag.addColorStop(1, 'rgba(255,60,30,0)'); X.fillStyle = ag; X.beginPath(); X.arc(pts.amy[0], pts.amy[1], 120, 0, 7); X.fill();
+          lab(pts.amy[0], pts.amy[1], 970, 1250, '杏仁核', 'AMYGDALA · 警报', C.amber, 'right', SCAN + 0.55);
+          T('SCAN · 吵架中', 110, 250, '28px Mono', '#5f9fb2', 'left', la(SCAN + 0.2), 4); X.fillStyle = `rgba(90,216,255,${0.3 * la(SCAN + 0.2)})`; X.fillRect(110, 272, 860, 1);
+          // 语言模块 无响应
+          if (!on) { const k = back(seg(t, CRASH + 0.12, CRASH + 0.3)); X.save(); X.translate(540, 1460); X.scale(1, k); X.fillStyle = C.red; X.fillRect(-300, -66, 600, 108); T('语言模块  无响应', 0, 8, '900 60px Sans', C.ink, 'center', 1, 4); X.restore(); T('TIMEOUT 3000ms', 540, 1550, '28px Mono', '#ff8095', 'center', clamp((t - CRASH - 0.4) / 0.2)); }
+        } else { T('PFC ON', cx, cy + 66, '22px Mono', C.cyan, 'center', a * kS); }
+        X.restore(); } }
+    caption(t, 1830, false);
+    // 故障：断线一刻、转场、切到楼梯前
+    glitch(t, (t >= CRASH && t < CRASH + 0.38 ? 1 - seg(t, CRASH + 0.12, CRASH + 0.38) * 0.8 : 0), 1);
+    glitch(t, t >= R2 - 0.05 && t < R2 + 0.24 ? 1 : 0, 2);
+    glitch(t, t >= CUT - 0.12 ? 0.9 : 0, 3);
+    // 开头从黑里出来
+    if (t < 0.3) { X.fillStyle = `rgba(0,0,0,${1 - eo(t / 0.3)})`; X.fillRect(0, 0, W, H); }
+  } else {
+    sceneStair(t);
+    // 电影黑边
+    const bar = 210 * eo(seg(t, CUT, CUT + 0.5)) + 20; X.fillStyle = '#000'; X.fillRect(0, 0, W, bar); X.fillRect(0, H - bar, W, bar);
+    // 片名
+    const k = seg(t, TITLE, TITLE + 1.3);
+    if (k > 0) { T('楼梯上的机智', 540, 1580, '900 108px "Noto Serif SC"', '#f1e4cc', 'center', eo(clamp(k * 1.6)), lerp(70, 26, eo(k)));
+      T("L'ESPRIT  DE  L'ESCALIER", 540, 1652, '38px Thin', '#a8957a', 'center', clamp((t - TITLE - 0.4) / 0.6), 12); }
+    caption(t, 1830, true);
+    if (t >= TITLE && t < TITLE + 0.1) glitch(t, 0.5, 4);
+    if (t < CUT + 0.04) { X.fillStyle = '#000'; X.fillRect(0, 0, W, H); }
+  }
+  // 电影层：颗粒 + 暗角（全片统一）
+  X.save(); X.setTransform(DPR, 0, 0, DPR, 0, 0); X.globalCompositeOperation = 'overlay'; X.globalAlpha = 0.16; X.imageSmoothingEnabled = true; X.drawImage(GR[step(t, 24) % 6], 0, 0, W, H); X.globalCompositeOperation = 'source-over'; X.globalAlpha = 1; X.drawImage(VIG, 0, 0); X.restore();
+};
+
+await document.fonts.ready;
+await Promise.all(['900 40px Sans', '700 40px Sans', '16px Pix', '32px Pix', '28px Mono', '38px Thin', '900 40px "Noto Serif SC"'].map(f => document.fonts.load(f, '楼梯上的机智你什么意思吵架浴室连招已解锁我先把话说完哪句错了对方前额叶杏仁核语言模块无响应ROUND')));
+window.render(+(q.get('t') || 0));
+window.READY = true;
+</script></body></html>
