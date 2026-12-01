@@ -30,6 +30,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { VO } from './vo.js';
 import { T, CAPS, DUR } from './timeline.js';
+import { CAPS as CAPS2, CH } from './caps.js';
 import { clamp, lerp, seg, ease, glide, snap, spring, tween, hash, noise2, stageSize } from './motion.js';
 
 const { W, H } = stageSize();
@@ -112,7 +113,7 @@ for (const s of [-1, 1]) shell(new RoundedBoxGeometry(0.18, 1.6, 1.06, 6, 0.06),
 shell(new RoundedBoxGeometry(OW - 0.06, 1.5, 0.12, 6, 0.05), new THREE.MeshPhysicalMaterial({ transmission: 1, roughness: 0.02, ior: 1.5, thickness: 0.35, dispersion: 4, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.6 }), [0, 0, 0.64]);
 { const c = mk(1024, 128), x = c.getContext('2d'); x.fillStyle = '#8f8f96'; x.font = '44px Mono'; x.textBaseline = 'middle'; x.letterSpacing = '18px'; x.fillText('MILES', 40, 64); x.textAlign = 'right'; x.fillText('×1', 1000, 64);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  shell(new THREE.PlaneGeometry(3.6, 0.45), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }), [-0.3, -0.52, 0.556]); }
+  window.PLATE = shell(new THREE.PlaneGeometry(3.6, 0.45), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }), [-0.3, -0.52, 0.556]); }
 // 小数点那一格前的一点
 shell(new THREE.SphereGeometry(0.035, 24, 16), new THREE.MeshBasicMaterial({ color: 0xf4f2ec }), [(XS[5] + XS[6]) / 2, -0.15, 0.47]);
 
@@ -136,12 +137,12 @@ function camA(t) {
 function screenOf(p) { const v = p.clone().project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; }
 
 // 镜头 A 的网点光：从壳后面透出来的粉光 + 进位时一圈橙色冲击环
-function drawBackdropA(t) {
+function drawBackdropA(t, LAND = T.land, OPEN = null) {
   const [cx, cy] = screenOf(new THREE.Vector3(0, 0, 0)), [ex] = screenOf(new THREE.Vector3(OW / 2, 0, 0)), half = Math.max(60, Math.abs(ex - cx));
-  const hit = Math.exp(-Math.max(0, t - T.land) / 0.35) * (t >= T.land ? 1 : 0);
-  const open = 0.1 + 0.9 * glide(seg(t, T.pull, T.pull + 1.0)), rad = Math.min(half * 1.25, 640);
+  const hit = Math.exp(-Math.max(0, t - LAND) / 0.35) * (t >= LAND ? 1 : 0);
+  const open = OPEN ?? (0.1 + 0.9 * glide(seg(t, T.pull, T.pull + 1.0))), rad = Math.min(half * 1.25, 640);
   const k = ink(x => { x.save(); x.translate(cx, cy); x.scale(1, 0.48); const g = x.createRadialGradient(0, 0, 0, 0, 0, rad); g.addColorStop(0, `rgba(255,255,255,${Math.min(1, 0.78 * open + 0.35 * hit)})`); g.addColorStop(0.5, `rgba(255,255,255,${Math.min(1, 0.42 * open + 0.2 * hit)})`); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(-W, -H * 4, W * 2, H * 8); x.restore(); },
-                x => { if (t < T.land) return; const u = seg(t, T.land, T.land + 0.9), r = Math.min(half, 420) * (0.7 + 1.2 * ease.outCubic(u)); x.globalAlpha = (1 - u) * 0.9; x.lineWidth = 46 * (1 - u * 0.6); x.beginPath(); x.ellipse(cx, cy, r * 1.25, r * 0.42, 0, 0, 7); x.stroke(); });
+                x => { if (t < LAND) return; const u = seg(t, LAND, LAND + 0.9), r = Math.min(half, 420) * (0.7 + 1.2 * ease.outCubic(u)); x.globalAlpha = (1 - u) * 0.9; x.lineWidth = 46 * (1 - u * 0.6); x.beginPath(); x.ellipse(cx, cy, r * 1.25, r * 0.42, 0, 0, 7); x.stroke(); });
   const c = BG.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#000'; c.fillRect(0, 0, BG.width, BG.height); c.globalCompositeOperation = 'screen';
   if (k.p) c.drawImage(k.p, 0, 0); if (k.o) c.drawImage(k.o, 5 * S, -4 * S); c.globalCompositeOperation = 'source-over';
   bgTex.image = BG; bgTex.needsUpdate = true;
@@ -152,7 +153,7 @@ function label(t, a) { X.save(); X.globalAlpha = a; X.fillStyle = GREY; X.font =
   X.textAlign = 'right'; X.font = '22px Mono'; X.fillText('EP.03', 990, 150); X.fillStyle = '#2a2a2e'; X.fillRect(90, 172, 900 * a, 1); X.restore(); }
 // 字幕：口播时间轴切出来的短句，重点词用粉
 function captions(t) {
-  const c = CAPS.find(c => t >= c.t0 && t < c.t1); if (!c) return;
+  const c = (t < 10.4 ? CAPS : CAPS2).find(c => t >= c.t0 && t < c.t1); if (!c) return;
   const a = Math.min(seg(t, c.t0, c.t0 + 0.08), 1 - seg(t, c.t1 - 0.06, c.t1)), y = 1478;
   X.save(); X.globalAlpha = a; X.font = '600 60px Sans'; X.textBaseline = 'alphabetic';
   const parts = c.text.split(/(\{[^}]*\})/).filter(Boolean).map(s => s.startsWith('{') ? [s.slice(1, -1), PINK] : [s, '#fff']);
@@ -201,7 +202,7 @@ const CAR = (() => { // 侧面轿车，孔版双色：粉版车身（下深上�
               c.lineWidth = 6; c.strokeStyle = '#fff'; win(c); c.stroke(); c.lineWidth = 4; c.beginPath(); c.moveTo(60, 128); c.bezierCurveTo(300, 116, 560, 112, 830, 118); c.stroke(); }), 7);
 })();
 function shotB(t) {
-  const z = 1 + 0.025 * seg(t, T.cutB, DUR); X.save(); X.translate(W / 2, 900); X.scale(z, z); X.translate(-W / 2, -900);
+  const z = 1 + 0.025 * seg(t, T.cutB, 10.4); X.save(); X.translate(W / 2, 900); X.scale(z, z); X.translate(-W / 2, -900);
   const w1 = rollNumber('79,999', 82, 610, T.n1, t, 214); if (t > T.n1 + 0.25) { X.fillStyle = GREY; X.globalAlpha = seg(t, T.n1 + 0.25, T.n1 + 0.45); X.font = '76px Thin'; X.fillText('mi', 82 + w1 + 14, 610); X.globalAlpha = 1; }
   const w2 = rollNumber('80,000', 82, 930, T.n2, t, 214); if (t > T.n2 + 0.25) { X.fillStyle = GREY; X.globalAlpha = seg(t, T.n2 + 0.25, T.n2 + 0.45); X.font = '76px Thin'; X.fillText('mi', 82 + w2 + 14, 930); X.globalAlpha = 1; }
   if (t > T.n2 + 0.3) { const a = seg(t, T.n2 + 0.3, T.n2 + 0.5); X.save(); X.globalAlpha = a; X.fillStyle = '#2e2e33'; X.fillRect(90, 700, 900 * snap(a), 1.5); X.fillStyle = PINK; X.font = '26px Mono'; X.fillText('+1 mi', 92, 744); X.restore(); }
@@ -217,11 +218,330 @@ function shotB(t) {
   X.restore();
 }
 
+
+// ═══════════ 10.4 秒以后（前 10 秒已出片，上面的代码不要改动它的画面） ═══════════
+// 每一段都由口播短句的起止（caps.js 的 CH）驱动：画面上的东西在说到它的那个词时出现。
+const A_END = 10.4;
+const LN = i => VO.lines[i], ck = (i, k) => CH[i][k];
+const fin = (t, a, d = 0.28) => ease.outCubic(seg(t, a, a + d));
+const fout = (t, b, d = 0.28) => 1 - ease.inCubic(seg(t, b - d, b));
+const B = {
+  Q0: LN(4).t0 - 0.35, P0: LN(8).t0 - 0.3, LA: 52.1, LB: 59.7, LIFE: LN(14).t0 - 0.3, MED: 75.0, E2: LN(21).t0 - 0.25, E3: 110.7,
+};
+const memo = new Map(); const inkOf = (key, p, o, cell = 9) => { if (!memo.has(key)) memo.set(key, ink(p, o, cell)); return memo.get(key); };
+function inkDraw(k, aP = 1, aO = 1, off = [5, -4], mode = 'screen') {
+  const BA = X.globalAlpha; aP *= BA; aO *= BA; X.save(); X.globalCompositeOperation = mode;
+  if (k.o && aO > 0) { X.globalAlpha = aO; X.drawImage(k.o, off[0], off[1], W, H); }
+  if (k.p && aP > 0) { X.globalAlpha = aP; X.drawImage(k.p, 0, 0, W, H); }
+  X.restore();
+}
+function topBar(en, zh, a = 1, right = 'EP.03') { if (a <= 0) return; X.save(); X.globalAlpha = a; X.fillStyle = GREY; X.font = '22px Mono'; X.letterSpacing = '4px'; X.fillText(en, 90, 150); const w = X.measureText(en).width; X.letterSpacing = '0px'; X.font = '400 22px Sans'; X.fillText(zh, 90 + w + 14, 150);
+  X.textAlign = 'right'; X.font = '22px Mono'; X.fillText(right, 990, 150); X.fillStyle = '#2a2a2e'; X.fillRect(90, 172, 900, 1); X.restore(); }
+function txt(s, x, y, font, color = '#fff', align = 'left', a = 1) { if (a <= 0) return; X.save(); X.globalAlpha = a; X.font = font; X.fillStyle = color; X.textAlign = align; X.fillText(s, x, y); X.restore(); }
+function source(s, a) { txt(s, 90, 232, '21px Mono', GREY, 'left', a); }
+// 数字一位位像滚轮一样滚进来；alpha / color 按位给
+function rollDigits(str, x0, base, t0, t, size, { alpha = () => 1, color = () => '#fff', align = 'left' } = {}) {
+  const BA = X.globalAlpha; X.save(); X.font = `${size}px Num`;
+  const cs = [...str], ws = cs.map(ch => X.measureText(ch).width), w = ws.reduce((a, b) => a + b, 0);
+  if (align === 'right') x0 -= w; else if (align === 'center') x0 -= w / 2;
+  const top = base - size * 0.76, hgt = size * 0.84; X.beginPath(); X.rect(x0 - 30, top - 10, w + 60, hgt + 20); X.clip();
+  let x = x0; const pos = [];
+  cs.forEach((ch, i) => { const d = (cs.length - 1 - i) * 0.035, u = spring(t - t0 - d, { freq: 2.8, damp: 0.62 }), dy = (1 - u) * hgt * 1.15;
+    pos.push([x, ws[i]]); if (t - t0 - d > 0) { X.globalAlpha = BA * alpha(i); X.fillStyle = color(i); X.fillText(ch, x, base + dy); } x += ws[i]; });
+  X.restore(); return { w, x0, pos };
+}
+const box = (x, y, w, h, r, col, lw = 3) => { X.save(); X.strokeStyle = col; X.lineWidth = lw; X.beginPath(); X.roundRect(x, y, w, h, r); X.stroke(); X.restore(); };
+
+// ── 数据：价格每过整万掉一截 + 整万前成交量变多 ──────────────────────
+const GX0 = 110, GX1 = 980, GY0 = 760, GY1 = 1200, M0 = 5000, M1 = 95000;
+const mx = m => GX0 + (m - M0) / (M1 - M0) * (GX1 - GX0);
+const pr = m => 16000 - 0.03 * m - 175 * Math.floor(m / 10000);
+const PMAX = pr(M0), PMIN = pr(M1 - 1), py = p => GY1 - 50 - (p - PMIN) / (PMAX - PMIN) * (GY1 - 50 - GY0);
+function pricePath(mEnd) { const pts = [[mx(M0), py(pr(M0))]]; for (let m = M0 + 250; m <= mEnd; m += 250) { if (m % 10000 === 0) pts.push([mx(m), py(pr(m - 1))]); pts.push([mx(m), py(pr(m))]); } return pts; }
+const FILL = () => inkOf('fill', x => { const pts = pricePath(M1); const g = x.createLinearGradient(0, GY0, 0, GY1); g.addColorStop(0, 'rgba(255,255,255,0.75)'); g.addColorStop(1, 'rgba(255,255,255,0.08)'); x.fillStyle = g; x.beginPath(); x.moveTo(mx(M0), GY1); pts.forEach(p => x.lineTo(...p)); x.lineTo(mx(M1), GY1); x.fill(); }, null, 7);
+const BW = 2000, BINS = []; for (let m = 6000; m < M1 - 1000; m += BW) BINS.push({ m, spike: m % 10000 === 8000, h: m % 10000 === 8000 ? 0.88 + 0.1 * hash(m, 3) : 0.24 + 0.14 * noise2(m / 7000, 0.5, 4) });
+const SPK = () => inkOf('spikes', null, x => BINS.filter(b => b.spike).forEach(b => x.fillRect(mx(b.m) + 1, GY1 - 300 * b.h, mx(b.m + 1000) - mx(b.m) - 2, 300 * b.h)), 6);
+function sceneData(t) {
+  if (t < A_END + 0.45) { const u = snap(seg(t, A_END, A_END + 0.4)); X.save(); X.globalAlpha = 1 - u; X.translate(0, -160 * u); shotB(A_END); X.restore(); }
+  const exit = fout(t, B.Q0, 0.35), dy = (1 - exit) * 120;
+  X.save(); X.translate(0, dy);
+  topBar('DATA', '二手车拍卖', fin(t, A_END + 0.2) * exit);
+  source('Lacetera, Pope & Sydnor · American Economic Review 2012', fin(t, ck(2, 0).t0) * exit);
+  // 计数器
+  const tc = ck(2, 0).t0 + 0.05;
+  if (t > tc) { const v = Math.round(22000000 * glide(seg(t, tc, tc + 1.9))), s = v.toLocaleString('en-US') + (t > tc + 1.9 ? '+' : '');
+    txt(s, 84, 450, '128px Num', '#fff', 'left', fin(t, tc, 0.15) * exit); txt('笔美国二手车批发交易', 92, 520, '400 36px Sans', '#BDBDC2', 'left', fin(t, ck(2, 1).t0) * exit); }
+  // 坐标轴
+  const ta = ck(2, 2).t0 - 0.3, ua = snap(seg(t, ta, ta + 0.5));
+  if (t > ta) { X.save(); X.globalAlpha = exit; X.fillStyle = '#3a3a40'; X.fillRect(GX0, GY1, (GX1 - GX0) * ua, 1.5);
+    for (let k = 1; k <= 9; k++) { const x = mx(k * 10000), a = seg(t, ta + 0.05 * k, ta + 0.05 * k + 0.2); X.globalAlpha = a * exit; X.fillStyle = '#55555b'; X.fillRect(x, GY1, 1.5, 14); X.font = '20px Mono'; X.textAlign = 'center'; X.fillStyle = GREY; X.fillText(k + '万', x, GY1 + 44); }
+    X.globalAlpha = fin(t, ta + 0.3) * exit; X.textAlign = 'right'; X.font = '400 22px Sans'; X.fillStyle = GREY; X.fillText('里程（英里）', GX1, GY1 + 84); X.textAlign = 'left'; X.fillText('成交价', GX0, GY0 - 40); X.font = '20px Mono'; X.fillStyle = DIM; X.fillText('示意', GX0 + 90, GY0 - 40); X.restore(); }
+  // 价格线：从左往右画
+  const tl = ck(2, 2).t0 - 0.05, ul = ease.inOutCubic(seg(t, tl, ck(2, 3).t0 + 0.25)), dim = 1 - 0.65 * ease.inOutCubic(seg(t, ck(3, 0).t0, ck(3, 0).t0 + 0.5));
+  if (t > tl) { const mEnd = M0 + (M1 - M0) * ul, xr = mx(mEnd);
+    X.save(); X.beginPath(); X.rect(0, 0, xr, H); X.clip(); inkDraw(FILL(), 0.55 * dim * exit, 0); X.restore();
+    X.save(); X.globalAlpha = dim * exit; X.strokeStyle = '#fff'; X.lineWidth = 3.5; X.lineJoin = 'round'; X.beginPath(); pricePath(mEnd).forEach((p, i) => i ? X.lineTo(...p) : X.moveTo(...p)); X.stroke(); X.restore(); }
+  // 每个整万的落差：粉点
+  const td = ck(2, 3).t0;
+  if (t > td) { for (let k = 1; k <= 9; k++) { const tk = td + 0.07 * k, a = seg(t, tk, tk + 0.12) * exit * (0.45 + 0.55 * dim), x = mx(k * 10000), y0 = py(pr(k * 10000 - 1)), y1 = py(pr(k * 10000)), s = 1 + 0.6 * (1 - spring(t - tk, { freq: 3, damp: 0.6 }));
+      X.save(); X.globalAlpha = a; X.fillStyle = PINK; X.fillRect(x - 2.5, y0, 5, y1 - y0); X.beginPath(); X.arc(x, y1, 9 * s, 0, 7); X.fill(); X.restore(); }
+    const co = 1 - seg(t, ck(3, 0).t0, ck(3, 0).t0 + 0.35); txt('每过一个整万', GX1, GY0 - 120, '600 36px Sans', '#fff', 'right', fin(t, td + 0.25) * exit * co);
+    txt('−$150 ~ 200', GX1, GY0 - 52, '62px Num', PINK, 'right', fin(t, td + 0.35) * exit * co); }
+  // 成交量：整万之前的那一格冒尖（示意）
+  const tv = ck(3, 0).t0 + 0.2, ts = ck(3, 1).t0 - 0.1;
+  if (t > tv) { const g = ease.outCubic(seg(t, tv, tv + 0.7)); X.save(); X.globalAlpha = exit; X.fillStyle = '#3d3d43';
+      BINS.forEach(b => { const hh = 300 * (b.spike ? 0.3 : b.h) * g; X.fillRect(mx(b.m) + 3, GY1 - hh, mx(b.m + BW) - mx(b.m) - 6, hh); }); X.restore();
+    txt('成交量 · 示意', GX0, GY0 - 40 + 0, '20px Mono', GREY, 'left', 0); }
+  if (t > ts) { const g = spring(t - ts, { freq: 2.2, damp: 0.7 }); X.save(); X.beginPath(); X.rect(0, GY1 - 300 * Math.max(0, g), W, 300 * Math.max(0, g) + 2); X.clip(); X.globalAlpha = exit; X.fillStyle = ORANGE; BINS.filter(b => b.spike).forEach(b => X.fillRect(mx(b.m) + 3, GY1 - 300 * b.h, mx(b.m + BW) - mx(b.m) - 6, 300 * b.h)); X.restore();
+    txt('跳表之前，成交量变多', GX1, GY0 - 120, '600 36px Sans', '#fff', 'right', fin(t, ts + 0.3) * exit);
+    txt('成交量 · 示意', GX1, GY0 - 66, '22px Mono', ORANGE, 'right', fin(t, ts + 0.4) * exit); }
+  X.restore();
+}
+
+// ── 测一下：9.9 和 10 ───────────────────────────────
+const QM = () => inkOf('qmark', x => { x.font = '260px Num'; x.textAlign = 'center'; x.fillText('?', 540, 1210); }, x => { x.font = '260px Num'; x.textAlign = 'center'; x.fillText('?', 540, 1210); }, 7);
+const M01 = () => inkOf('m01', x => { x.font = '250px Num'; x.textAlign = 'center'; x.fillText('0.1', 540, 1200); }, x => { x.font = '250px Num'; x.textAlign = 'center'; x.fillText('0.1', 540, 1200); }, 6);
+const BARP = () => inkOf('barp', x => { x.fillRect(90, 960, 760, 72); }, null, 7);
+function sceneQuiz(t) {
+  const exit = fout(t, B.P0, 0.3);
+  topBar('TEST 01', '测一下', fin(t, B.Q0) * exit);
+  // 勾选框：「我不会被骗」
+  const tb = B.Q0 + 0.05, tk = ck(4, 1).t0, tf = LN(5).t0 - 0.05, ab = fin(t, tb) * fout(t, tf + 0.3, 0.3);
+  if (ab > 0) { X.save(); X.globalAlpha = ab; box(250, 835, 70, 70, 10, '#fff', 3); X.font = '600 62px Sans'; X.fillStyle = '#fff'; X.fillText('我不会被骗', 350, 893);
+      const u = ease.outCubic(seg(t, tk, tk + 0.3)); if (u > 0) { X.strokeStyle = PINK; X.lineWidth = 9; X.lineCap = 'round'; X.lineJoin = 'round'; X.beginPath(); const pts = [[266, 870], [282, 888], [307, 850]];
+        X.moveTo(...pts[0]); const l1 = Math.min(1, u * 2.2); X.lineTo(lerp(pts[0][0], pts[1][0], l1), lerp(pts[0][1], pts[1][1], l1)); if (u > 0.45) { const l2 = (u - 0.45) / 0.55; X.lineTo(lerp(pts[1][0], pts[2][0], l2), lerp(pts[1][1], pts[2][1], l2)); } X.stroke(); }
+      X.restore(); }
+  // 9.9 和 10
+  const tn = ck(5, 1).t0 - 0.08, tq = ck(5, 2).t0, tr = ck(6, 0).t0 - 0.05, tbar = ck(7, 0).t0;
+  const up = ease.inOutCubic(seg(t, tbar, tbar + 0.55)), base = lerp(760, 540, up), sz = lerp(250, 190, up);
+  if (t > tn) { X.save(); X.globalAlpha = exit; rollDigits('9.9', 90, base, tn, t, sz); rollDigits('10', 990, base, tn + 0.12, t, sz, { align: 'right' }); X.restore();
+    txt('元', 990, base + 60, '400 34px Sans', GREY, 'right', fin(t, tn + 0.3) * exit); txt('元', 90, base + 60, '400 34px Sans', GREY, 'left', fin(t, tn + 0.3) * exit);
+    txt('vs', 540, base - sz * 0.3, '30px Mono', DIM, 'center', fin(t, tn + 0.2) * exit); }
+  // 便宜了多少？（停一秒，圈在走）
+  const qa = fin(t, tq, 0.15) * (1 - seg(t, tr, tr + 0.08)) * exit;
+  if (qa > 0) { const s = 1 + 0.15 * (1 - spring(t - tq, { freq: 3, damp: 0.55 })); X.save(); X.translate(540, 1120); X.scale(s, s); X.translate(-540, -1120); inkDraw(QM(), qa, qa); X.restore();
+    const u = seg(t, LN(5).t1, LN(6).t0); X.save(); X.globalAlpha = qa; X.strokeStyle = '#2e2e33'; X.lineWidth = 6; X.beginPath(); X.arc(540, 1120, 170, 0, 7); X.stroke();
+      X.strokeStyle = '#fff'; X.beginPath(); X.arc(540, 1120, 170, -Math.PI / 2, -Math.PI / 2 + u * Math.PI * 2); X.stroke(); X.restore(); }
+  // 一毛
+  const ra = fin(t, tr, 0.06) * (1 - ease.inOutCubic(seg(t, tbar, tbar + 0.35))) * exit;
+  if (ra > 0) { const s = 1 + 0.12 * (1 - spring(t - tr, { freq: 3.4, damp: 0.6 })); X.save(); X.translate(540, 1110); X.scale(s, s); X.translate(-540, -1110);
+    X.save(); X.globalCompositeOperation = 'screen'; X.globalAlpha = ra * (t > tr ? 1 : 0); X.drawImage(M01().o, 5, -4, W, H); X.globalAlpha = ra * (t > tr + 0.07 ? 1 : 0); X.drawImage(M01().p, 0, 0, W, H); X.restore();
+    X.restore(); txt('元', 750, 1200, '900 64px Sans', '#fff', 'left', ra * seg(t, tr + 0.1, tr + 0.2)); }
+  // 感觉差了 vs 实际差了（示意）
+  if (t > tbar) { const g = spring(t - tbar - 0.25, { freq: 1.8, damp: 0.72 }), pulse = 1 + 0.05 * Math.exp(-Math.max(0, t - ck(7, 1).t0) / 0.25) * (t > ck(7, 1).t0 ? Math.sin((t - ck(7, 1).t0) * 22) : 0), a = fin(t, tbar + 0.2) * exit;
+    txt('感觉差了', 90, 930, '400 36px Sans', '#C8C8CC', 'left', a); txt('实际差了', 90, 1110, '400 36px Sans', '#C8C8CC', 'left', a);
+    X.save(); X.beginPath(); X.rect(90, 950, 760 * Math.max(0, g) * pulse, 90); X.clip(); inkDraw(BARP(), a, 0); X.restore();
+    txt('?', 90 + 760 * Math.max(0, g) * pulse + 20, 1022, '66px Num', PINK, 'left', a * seg(t, tbar + 0.7, tbar + 0.9));
+    X.save(); X.globalAlpha = a; X.fillStyle = '#fff'; X.fillRect(90, 1140, 9 * Math.min(1, Math.max(0, g) * 1.2), 72); X.restore();
+    txt('0.1', 125, 1202, '66px Num', '#fff', 'left', a * seg(t, tbar + 0.6, tbar + 0.8));
+    txt('示意', 990, 930, '20px Mono', DIM, 'right', a); }
+}
+
+// ── 再来一组：2.99 / 3.00，2.79 / 2.80 ────────────────────────
+function scenePair(t) {
+  const exit = fout(t, B.LA, 0.3);
+  topBar('TEST 02', '再来一组', fin(t, B.P0) * exit);
+  txt('TEST 02', 540, 830, '140px Thin', '#fff', 'center', fin(t, B.P0 + 0.05) * fout(t, ck(8, 1).t0 + 0.1, 0.3));
+  source('Thomas & Morwitz · Journal of Consumer Research 2005 · 原实验为美元', fin(t, ck(10, 0).t0) * exit);
+  const t1 = ck(8, 1).t0 - 0.08, t2 = ck(8, 2).t0 - 0.08, tdl = LN(9).t0 + 0.15, tch = ck(10, 2).t0, tsm = ck(10, 4).t0, thl = ck(11, 1).t0, tne = ck(11, 2).t0;
+  const dimRest = 1 - 0.8 * ease.inOutCubic(seg(t, thl, thl + 0.45)), hl = ease.outCubic(seg(t, thl + 0.1, thl + 0.4));
+  const SZ = 170, rows = [[640, '2.99', '3.00', t1], [990, '2.79', '2.80', t2]], out = [];
+  rows.forEach(([base, a, b, t0], r) => {
+    const s = r === 0 ? 1 - 0.08 * ease.inOutCubic(seg(t, tch, tch + 0.5)) : 1;
+    X.save(); X.globalAlpha = exit; X.translate(90, base); X.scale(s, s); X.translate(-90, -base);
+    const L = rollDigits(a, 90, base, t0, t, SZ, { alpha: i => i === 0 ? 1 : dimRest, color: i => i === 0 && hl > 0 && r === 0 ? PINK : '#fff' }); X.restore();
+    X.save(); X.globalAlpha = exit; const R = rollDigits(b, 990, base, t0 + 0.12, t, SZ, { align: 'right', alpha: i => i === 0 ? 1 : dimRest, color: i => i === 0 && hl > 0 && r === 0 ? PINK : '#fff' }); X.restore();
+    out.push([L, R, base, s]);
+    txt('Δ 0.01', 540, base + 78, '32px Mono', PINK, 'center', fin(t, tdl + r * 0.12) * exit * (0.35 + 0.65 * dimRest));
+  });
+  // 实验结果
+  if (t > tch) { const s = 1 + 0.2 * (1 - spring(t - tch, { freq: 3.2, damp: 0.55 })), a = fin(t, tch, 0.12) * exit * (0.35 + 0.65 * dimRest);
+    X.save(); X.globalAlpha = a; X.translate(90, 700); X.scale(s, s); X.translate(-90, -700); X.fillStyle = PINK; X.beginPath(); X.roundRect(90, 690, 238, 64, 8); X.fill(); X.font = '900 40px Sans'; X.fillStyle = '#000'; X.fillText('明显更便宜', 104, 737); X.restore(); }
+  if (t > tsm) { const a = fin(t, tsm) * exit; txt(hl > 0.5 ? '=' : '≈', 540, 960, '84px Num', hl > 0.5 ? '#fff' : GREY, 'center', a); txt('看起来没差别', 540, 1110, '400 34px Sans', GREY, 'center', a * (0.35 + 0.65 * dimRest)); }
+  if (t > tne) { txt('≠', 540, 612, '84px Num', PINK, 'center', fin(t, tne, 0.15) * exit); }
+  // 最左边那位数：框起来
+  if (hl > 0) out.forEach(([L, R, base, s], r) => { const col = r === 0 ? PINK : '#fff';
+    for (const [p, isL] of [[L.pos[0], true], [R.pos[0], false]]) { const x = isL ? 90 + (p[0] - 90) * s : p[0], w = p[1] * (isL ? s : 1), hh = SZ * 0.84 * (isL ? s : 1);
+      X.save(); X.globalAlpha = hl * exit; box(x - 12, base - hh * 0.9 - 14, w + 24, hh + 28, 12, col, 4); X.restore(); } });
+}
+
+// ── 放大镜：从左往右读，第一位看清了，后面几位没认真看（3D） ─────────────
+const sceneL = new THREE.Scene(); sceneL.background = new THREE.Color(0); sceneL.environment = scene.environment;
+const camL = new THREE.PerspectiveCamera(28, W / H, 0.1, 200); camL.position.set(0, 0, 16); camL.lookAt(0, 0, 0); sceneL.add(camL);
+const BGL = mk(W * S, H * S); const bglTex = new THREE.CanvasTexture(BGL); bglTex.colorSpace = THREE.SRGBColorSpace;
+{ const d = 60, h = 2 * d * Math.tan(THREE.MathUtils.degToRad(14)); const m = new THREE.Mesh(new THREE.PlaneGeometry(h * W / H, h), new THREE.MeshBasicMaterial({ map: bglTex, toneMapped: false })); m.position.z = -d; camL.add(m); }
+const glassL = new THREE.MeshPhysicalMaterial({ transmission: 1, roughness: 0.03, ior: 1.5, thickness: 0.7, dispersion: 3, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.6, specularIntensity: 1 });
+const lens = new THREE.Group(); sceneL.add(lens);
+{ const disc = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 48), glassL); disc.scale.set(0.95, 0.95, 0.2); lens.add(disc);
+  lens.add(new THREE.Mesh(new THREE.TorusGeometry(0.985, 0.06, 32, 160), metal(0xc4c4ca, 0.16)));
+  const a = -0.95, dir = [Math.cos(a), Math.sin(a)];
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.22, 40), metal(0xc4c4ca, 0.16)); collar.position.set(dir[0] * 1.12, dir[1] * 1.12, 0); collar.rotation.z = a - Math.PI / 2; lens.add(collar);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.11, 1.9, 48), metal(0x2c2c31, 0.32)); handle.position.set(dir[0] * 2.17, dir[1] * 2.17, 0); handle.rotation.z = a - Math.PI / 2; lens.add(handle); }
+const VH16 = 2 * 16 * Math.tan(THREE.MathUtils.degToRad(14)), RLp = 0.985 / VH16 * H;
+const NS = 430, NB = 1060; X.font = `${NS}px Num`; const NW = [...'2.99'].map(c => X.measureText(c).width), NX0 = (W - NW.reduce((a, b) => a + b, 0)) / 2;
+const NPOS = NW.map((w, i) => NX0 + NW.slice(0, i).reduce((a, b) => a + b, 0));
+const TWO = () => inkOf('two', x => { x.font = `${NS}px Num`; x.fillText('2', NPOS[0], NB); }, x => { x.font = `${NS}px Num`; x.fillText('2', NPOS[0], NB); }, 6);
+function drawNumL(c, inkA, frost) {
+  c.font = `${NS}px Num`; c.fillStyle = '#fff'; c.globalAlpha = 1 - inkA; c.fillText('2', NPOS[0], NB);
+  if (inkA > 0) { c.save(); c.globalCompositeOperation = 'screen'; c.globalAlpha = inkA; c.drawImage(TWO().o, 5, -4, W, H); c.drawImage(TWO().p, 0, 0, W, H); c.restore(); }
+  c.save(); c.globalAlpha = 1 - 0.6 * frost; if (frost > 0.01) c.filter = `blur(${(frost * 16 * S).toFixed(1)}px)`; c.fillStyle = '#fff'; c.font = `${NS}px Num`; c.fillText('.99', NPOS[1], NB); c.restore(); c.globalAlpha = 1;
+}
+function sceneLens(t) {
+  const t0 = ck(12, 0).t0, tSee = ck(12, 1).t0, tEst = ck(12, 2).t0, tMove = ck(12, 3).t0, tFrost = ck(12, 4).t0;
+  const cy = NB - NS * 0.36, p2 = NPOS[0] + NW[0] / 2, p99 = NPOS[1] + (NW[1] + NW[2] + NW[3]) / 2;
+  const sx = tween(t, [[B.LA, -260], [t0 - 0.05, -260], [tSee, p2, glide], [tMove, p2], [tMove + 0.75, p99, ease.inOutCubic], [B.LB - 0.35, p99], [B.LB, W + 320, ease.inCubic]]);
+  const sy = cy + 10 * Math.sin(t * 1.3);
+  const inkA = ease.outCubic(seg(t, tSee + 0.1, tSee + 0.25)), frost = ease.inOutCubic(seg(t, tFrost - 0.1, tFrost + 0.7));
+  const c = BGL.getContext('2d'); c.setTransform(S, 0, 0, S, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.filter = 'none'; c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+  drawNumL(c, inkA, frost);
+  c.save(); c.beginPath(); c.arc(sx, sy, RLp * 0.93, 0, 7); c.clip(); c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.translate(sx, sy); c.scale(1.32, 1.32); c.translate(-sx, -sy); drawNumL(c, inkA, frost * 0.85); c.restore();
+  bglTex.needsUpdate = true;
+  lens.position.set((sx - W / 2) / H * VH16, -(sy - H / 2) / H * VH16, 0); lens.rotation.set(0.1 + 0.03 * Math.sin(t * 0.9), -0.2 + 0.04 * Math.sin(t * 0.7), 0.02 * Math.sin(t * 1.1));
+  glassL.roughness = lerp(0.03, 0.42, frost); glassL.transmission = 1; sceneL.environmentRotation.y = t * 0.12;
+  gl.render(sceneL, camL);
+  X.save(); X.setTransform(1, 0, 0, 1, 0, 0); X.drawImage(gl.domElement, 0, 0); X.restore();
+  topBar('READING', '读数字', fin(t, B.LA, 0.2));
+  const ea = fin(t, tEst) * fout(t, B.LB - 0.2, 0.3); if (ea > 0) { X.save(); X.globalAlpha = ea; X.fillStyle = PINK; X.fillRect(p2 - 2, NB + 40, 3, 50); X.restore(); txt('≈ 2 块多', p2 - 40, NB + 150, '600 52px Sans', '#fff', 'left', ea); }
+  txt('从左往右 →', 90, 560, '28px Mono', GREY, 'left', fin(t, t0) * fout(t, B.LB - 0.2, 0.3));
+}
+// ── 这叫左位效应 ──
+const TITLE = () => inkOf('title', x => { x.font = '900 226px Sans'; x.textAlign = 'center'; x.fillText('左位效应', 540, 1000); }, x => { x.font = '900 226px Sans'; x.textAlign = 'center'; x.fillText('左位效应', 540, 1000); }, 6);
+function sceneTitle(t) {
+  const exit = fout(t, B.LIFE, 0.3), tp = B.LB + 0.12;
+  topBar('READING', '读数字', exit);
+  txt('LEFT-DIGIT EFFECT', 540, 1110, '30px Mono', GREY, 'center', fin(t, B.LB + 0.05) * exit);
+  if (t > tp) { const s = 1 + 0.06 * (1 - spring(t - tp, { freq: 3, damp: 0.7 })); X.save(); X.translate(540, 920); X.scale(s, s); X.translate(-540, -920);
+    X.save(); X.globalCompositeOperation = 'screen'; X.globalAlpha = exit; X.drawImage(TITLE().o, 6, -5, W, H); X.globalAlpha = exit * (t > tp + 0.08 ? 1 : 0); X.drawImage(TITLE().p, 0, 0, W, H); X.restore(); X.restore(); }
+}
+
+// ── 平时挺好用 → 你身边到处是 9 结尾的价格 ──────────────────────
+const NINE = () => inkOf('nine', null, x => { x.font = '1250px Num'; x.fillText('9', 330, 1370); }, 9);
+function tag(cx, cy, rot, label, price, unit, a) {
+  X.save(); X.globalAlpha = a; X.translate(cx, cy);
+  X.strokeStyle = 'rgba(255,255,255,0.7)'; X.lineWidth = 2; X.beginPath(); X.moveTo(0, 0); X.lineTo(0, -1400); X.stroke();
+  X.rotate(rot);
+  X.shadowColor = 'rgba(0,0,0,0.6)'; X.shadowBlur = 30; X.shadowOffsetY = 14;
+  X.fillStyle = '#EDE8DD'; X.beginPath(); X.moveTo(-150, -40); X.lineTo(150, -40); X.lineTo(205, 15); X.lineTo(205, 200); X.lineTo(-205, 200); X.lineTo(-205, 15); X.closePath(); X.fill();
+  X.shadowColor = 'transparent';
+  X.fillStyle = '#111'; X.beginPath(); X.arc(0, 0, 13, 0, 7); X.fill(); X.strokeStyle = '#bbb'; X.lineWidth = 3; X.stroke();
+  X.fillStyle = '#6a665e'; X.font = '600 34px Sans'; X.fillText(label, -178, 62);
+  X.font = '118px Num'; let x = -180; [...price].forEach((ch, i) => { X.fillStyle = i === 0 ? '#E8329A' : '#141414'; X.fillText(ch, x, 178); x += X.measureText(ch).width; });
+  if (unit) { X.fillStyle = '#141414'; X.font = '900 46px Sans'; X.fillText(unit, x + 8, 176); }
+  X.restore();
+}
+function sceneLife(t) {
+  // 第一段：812 > 297，只看第一位就够
+  const tA = B.LIFE + 0.1, tB = ck(14, 1).t0, tC = ck(14, 2).t0, e1 = fout(t, LN(15).t0 - 0.05, 0.3);
+  topBar('EVERYDAY', '平时', fin(t, B.LIFE + 0.05));
+  if (e1 > 0) { const hl = ease.outCubic(seg(t, tB, tB + 0.3)), dm = 1 - 0.75 * ease.inOutCubic(seg(t, tC, tC + 0.5));
+    X.save(); X.globalAlpha = e1; rollDigits('812', 90, 800, tA, t, 200, { alpha: i => i === 0 ? 1 : dm, color: i => i === 0 && hl > 0 ? PINK : '#fff' }); rollDigits('297', 990, 800, tA + 0.1, t, 200, { align: 'right', alpha: i => i === 0 ? 1 : dm, color: i => i === 0 && hl > 0 ? PINK : '#fff' }); X.restore();
+    txt('>', 540, 780, '150px Num', PINK, 'center', hl * e1);
+    txt('只看第一位，大多数时候就判断对了', 90, 960, '400 34px Sans', '#C8C8CC', 'left', fin(t, tC + 0.2) * e1); }
+  // 第二段：大 9 + 三张价签
+  const t9 = ck(15, 0).t0, fall = ease.inCubic(seg(t, B.MED - 0.55, B.MED - 0.05));
+  if (t > t9) { X.save(); X.globalAlpha = (1 - fall) * fin(t, t9, 0.12); inkDraw(NINE(), 0, 0.68, [0, 0]); X.restore(); }
+  const tags = [[300, 560, -0.12, '外卖', '29.9', '', ck(15, 2).t0 - 0.25], [770, 820, 0.1, '网课', '199', '', ck(15, 3).t0 - 0.25], [360, 1080, -0.06, '楼盘', '299', '万起', ck(15, 4).t0 - 0.25]];
+  tags.forEach(([x, y, r, l, p, u, t0], i) => { if (t < t0) return; const d = t - t0, yy = y - 1100 * (1 - spring(d, { freq: 1.9, damp: 0.6 })) + 1700 * fall * (1 + i * 0.15), sw = 0.22 * Math.exp(-d * 2.2) * Math.sin(d * 8.5); tag(x, yy, r + sw, l, p, u, 1); });
+}
+
+// ── 医学：80 岁生日前后 ──────────────────────────────
+const P53 = () => inkOf('p53', x => { x.font = '160px Num'; x.fillText('5.3%', 580, 760); }, x => { x.font = '160px Num'; x.fillText('5.3%', 580, 760); }, 6);
+const EIGHT = () => inkOf('eight', x => { x.font = '640px Num'; x.fillText('8', 540 - x.measureText('80').width / 2, 1180); }, x => { x.font = '640px Num'; x.fillText('8', 540 - x.measureText('80').width / 2, 1180); }, 9);
+const AGES = [77, 78, 79, 80, 81, 82, 83], axX = i => 150 + i * 130, RATE = a => a === 80 ? [7.0, 5.3] : [6.15 + 0.1 * hash(a, 1), 6.1 + 0.1 * hash(a, 2)];
+function ecg(u) { const k = u % 1; let y = 0.04 * Math.sin(k * 7);
+  if (k > 0.12 && k < 0.2) y += 0.12 * Math.sin((k - 0.12) / 0.08 * Math.PI); if (k > 0.3 && k < 0.33) y -= 0.15 * (k - 0.3) / 0.03; if (k >= 0.33 && k < 0.36) y += -0.15 + 1.15 * (k - 0.33) / 0.03;
+  if (k >= 0.36 && k < 0.4) y += 1.0 - 1.3 * (k - 0.36) / 0.04; if (k >= 0.4 && k < 0.43) y += -0.3 + 0.3 * (k - 0.4) / 0.03; if (k > 0.55 && k < 0.72) y += 0.22 * Math.sin((k - 0.55) / 0.17 * Math.PI); return y; }
+function sceneMed(t) {
+  const tE = LN(17).t0, tCol = LN(18).t0, tChart = ck(19, 0).t0 - 0.1, tBig = LN(20).t0 - 0.05, end = fout(t, B.E2 + 0.25, 0.2);
+  topBar('MEDICINE', '医学', fin(t, B.MED) * end);
+  // 心跳的网点光环（开场，安静）
+  const ringA = fin(t, B.MED - 0.15, 0.4) * fout(t, tE + 0.2, 0.4);
+  if (ringA > 0) { for (const tb of [75.4, 75.62, 76.45, 76.67, 77.5, 77.72]) { const u = seg(t, tb, tb + 1.1); if (u <= 0 || u >= 1) continue; X.save(); X.globalAlpha = ringA * (1 - u) * 0.85; X.strokeStyle = PINK; X.lineWidth = 6 * (1 - u) + 1; X.beginPath(); X.arc(540, 900, 60 + 320 * ease.outCubic(u), 0, 7); X.stroke(); X.restore(); }
+    txt('WHEN IT MATTERS', 540, 910, '30px Mono', GREY, 'center', ringA); }
+  source('Olenski, Zimerman, Coussens & Jena · NEJM 2020', fin(t, tE + 0.05) * end * fout(t, tBig + 0.2, 0.3));
+  // 心电图：先画满一行，再缩到上方当页眉
+  const eA = fin(t, tE) * fout(t, tBig, 0.35), shrink = ease.inOutCubic(seg(t, tCol, tCol + 0.6)), ey = lerp(760, 330, shrink), eh = lerp(120, 50, shrink);
+  if (eA > 0) { const u = clamp((t - tE - 0.1) / 2.6), xe = 90 + 900 * u; X.save(); X.globalAlpha = eA * lerp(1, 0.55, shrink); X.strokeStyle = '#fff'; X.lineWidth = 3; X.lineJoin = 'round'; X.beginPath();
+      for (let x = 90; x <= Math.min(xe, 990); x += 2) { const y = ey - eh * ecg((x - 90) / 225); x === 90 ? X.moveTo(x, y) : X.lineTo(x, y); } X.stroke();
+      if (u < 1 || shrink < 0.01) { X.fillStyle = PINK; X.shadowColor = PINK; X.shadowBlur = 24; X.beginPath(); X.arc(Math.min(xe, 990), ey - eh * ecg((Math.min(xe, 990) - 90) / 225), 8, 0, 7); X.fill(); } X.restore();
+    txt('急性心梗住院的老人 · 美国', 90, ey + 70, '24px Mono', GREY, 'left', eA * fin(t, ck(17, 1).t0) * (1 - shrink)); }
+  // 两列：生日前 2 周 7.0%，生日后 2 周 5.3%
+  const cA = fout(t, tChart + 0.35, 0.3), mor = ease.inOutCubic(seg(t, tChart, tChart + 0.7));
+  if (t > tCol && cA > 0) { const l1 = ck(18, 0).t0 - 0.1, n1 = ck(18, 1).t0 - 0.1, l2 = ck(18, 2).t0 - 0.1, n2 = ck(18, 3).t0 - 0.1;
+    txt('80 岁生日前 2 周', 90, 560, '400 36px Sans', '#C8C8CC', 'left', fin(t, l1) * cA); txt('80 岁生日后 2 周', 580, 560, '400 36px Sans', '#C8C8CC', 'left', fin(t, l2) * cA);
+    if (t > n1) { X.save(); X.globalAlpha = cA; rollDigits('7.0%', 90, 760, n1, t, 160); X.restore(); txt('做了搭桥手术', 92, 822, '400 30px Sans', GREY, 'left', fin(t, n1 + 0.3) * cA); }
+    if (t > n2) { X.save(); X.globalCompositeOperation = 'screen'; X.globalAlpha = cA * (t > n2 ? 1 : 0); X.drawImage(P53().o, 5, -4, W, H); X.globalAlpha = cA * (t > n2 + 0.07 ? 1 : 0); X.drawImage(P53().p, 0, 0, W, H); X.restore(); txt('做了搭桥手术', 582, 822, '400 30px Sans', GREY, 'left', fin(t, n2 + 0.3) * cA); } }
+  // 柱子：两根大柱 → 缩进生日图的 80 那一格
+  const bars = (t > tCol) && fout(t, tBig + 0.15, 0.3) > 0;
+  if (bars) { const bA = fout(t, tBig + 0.15, 0.3), base = 1230, sc = lerp(50, 40, mor);
+    const g1 = spring(t - ck(18, 1).t0, { freq: 2, damp: 0.75 }), g2 = spring(t - ck(18, 3).t0, { freq: 2, damp: 0.75 });
+    const i80 = 3, bx1 = lerp(200, axX(i80) - 40, mor), bx2 = lerp(690, axX(i80) + 4, mor), bw = lerp(160, 36, mor);
+    X.save(); X.globalAlpha = bA; X.fillStyle = '#fff'; if (t > ck(18, 1).t0) X.fillRect(bx1, base - 7.0 * sc * g1, bw, 7.0 * sc * g1); X.fillStyle = PINK; if (t > ck(18, 3).t0) X.fillRect(bx2, base - 5.3 * sc * g2, bw, 5.3 * sc * g2); X.restore();
+    if (mor > 0) { const ga = fin(t, tChart + 0.4) * bA; X.save(); X.globalAlpha = ga; X.fillStyle = '#3a3a40'; X.fillRect(110, base, 860, 1.5);
+        AGES.forEach((a, i) => { const [r1, r2] = RATE(a), x = axX(i), gg = ease.outCubic(seg(t, tChart + 0.4 + i * 0.06, tChart + 0.9 + i * 0.06)); X.textAlign = 'center'; X.font = '26px Mono'; X.fillStyle = a === 80 ? '#fff' : GREY; X.fillText(String(a), x, base + 46);
+          if (a !== 80) { X.fillStyle = '#6a6a70'; X.fillRect(x - 40, base - r1 * 40 * gg, 36, r1 * 40 * gg); X.fillStyle = '#4a4a50'; X.fillRect(x + 4, base - r2 * 40 * gg, 36, r2 * 40 * gg); } });
+        X.textAlign = 'left'; X.font = '22px Mono'; X.fillStyle = GREY; X.fillText('生日（岁）', 110, base + 96); X.fillText('左：生日前 2 周  右：生日后 2 周', 110, 600); X.fillStyle = DIM; X.fillText('示意：其他生日前后差别不明显', 110, 640); X.restore();
+        const th = ck(19, 2).t0; if (t > th) { const a = fin(t, th, 0.2) * bA; X.save(); X.globalAlpha = a; box(axX(3) - 58, base - 7.0 * 40 - 30, 116, 7.0 * 40 + 30 + 70, 12, PINK, 4); X.restore(); txt('只有 80 掉了一截', axX(3), base - 7.0 * 40 - 56, '600 40px Sans', PINK, 'center', a); } } }
+  // 80：8 开头
+  const bA = fin(t, tBig, 0.3) * fout(t, B.E2 + 0.25, 0.25);
+  if (bA > 0) { const dimA = 1 - 0.65 * ease.inOutCubic(seg(t, ck(20, 3).t0, ck(20, 3).t0 + 0.4)), t8 = ck(20, 1).t0 + 0.25, i8 = ease.outCubic(seg(t, t8, t8 + 0.1));
+    X.save(); X.globalAlpha = bA * dimA; X.font = '640px Num'; const w8 = X.measureText('8').width, w80 = X.measureText('80').width, x0 = 540 - w80 / 2;
+    X.fillStyle = '#fff'; X.globalAlpha = bA * dimA * (1 - i8); X.fillText('8', x0, 1180); X.globalAlpha = bA * dimA; X.fillText('0', x0 + w8, 1180); X.restore();
+    if (i8 > 0) { X.save(); X.globalCompositeOperation = 'screen'; X.globalAlpha = bA * dimA; X.drawImage(EIGHT().o, 6, -5, W, H); X.globalAlpha = bA * dimA * (t > t8 + 0.08 ? 1 : 0); X.drawImage(EIGHT().p, 0, 0, W, H); X.restore(); }
+    const t79 = ck(20, 2).t0 - 0.1, a79 = fin(t, t79) * bA * dimA;
+    if (a79 > 0) { txt('79', 90, 470, '170px Num', GREY, 'left', a79); txt('只差 1 岁', 330, 470, '26px Mono', '#fff', 'left', a79); txt('感觉老了一截', 990, 470, '600 46px Sans', PINK, 'right', a79); }
+    const tS = ck(20, 4).t0 - 0.05; if (t > tS) { const s = 1 + 0.18 * (1 - spring(t - tS, { freq: 3.2, damp: 0.6 })), a = fin(t, tS, 0.1) * bA;
+      X.save(); X.globalAlpha = a; X.translate(540, 900); X.scale(s, s); X.translate(-540, -900); X.fillStyle = 'rgba(0,0,0,0.75)'; X.fillRect(200, 790, 680, 220); box(200, 790, 680, 220, 6, '#fff', 4);
+      X.font = '900 92px Sans'; X.textAlign = 'center'; X.fillStyle = '#fff'; X.fillText('相关 ≠ 因果', 540, 920); X.font = '26px Mono'; X.fillStyle = '#BDBDC2'; X.fillText('作者：不能排除其他原因', 540, 976); X.restore(); } }
+}
+
+// ── 结尾（2D）：医生的 80，你的 29.9；我是 Leo ──────────────────────
+const P299 = () => inkOf('p299', null, x => { const g = x.createRadialGradient(540, 960, 0, 540, 960, 520); g.addColorStop(0, 'rgba(255,255,255,0.8)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.save(); x.translate(540, 960); x.scale(1, 0.55); x.translate(-540, -960); x.fillRect(0, 0, W, H); x.restore(); }, 9);
+let AVATAR = null; { const im = new Image(); im.src = 'assets/leo-avatar.jpg'; await im.decode().then(() => { AVATAR = im; }, () => {}); }
+function leoCard(cx, cy, s, a) { if (a <= 0) return; X.save(); X.globalAlpha = a; X.translate(cx, cy); X.scale(s, s);
+  if (AVATAR) { X.save(); X.beginPath(); X.arc(0, 0, 90, 0, 7); X.clip(); X.drawImage(AVATAR, -90, -90, 180, 180); X.restore(); }
+  X.strokeStyle = PINK; X.lineWidth = 4; X.beginPath(); X.arc(0, 0, 98, 0, 7); X.stroke();
+  X.textAlign = 'center'; X.fillStyle = '#fff'; X.font = '86px Num'; X.fillText('Leo', 0, 200); X.fillStyle = '#BDBDC2'; X.font = '400 38px Sans'; X.fillText('人为什么会这样', 0, 258); X.restore(); }
+function sceneEnd2D(t) {
+  const tLeo = LN(22).t0 - 0.3, gone = ease.inOutCubic(seg(t, tLeo - 0.4, tLeo)), tn = ck(21, 1).t0 - 0.1;
+  topBar('EP.03', '左位效应', 1 - gone, '');
+  const mv = ease.inOutCubic(seg(t, B.E2, B.E2 + 0.7));
+  X.save(); X.globalAlpha = 1 - gone; X.translate(lerp(540, 220, mv), lerp(940, 470, mv)); X.scale(lerp(1, 0.32, mv), lerp(1, 0.32, mv)); X.font = '640px Num'; const w8 = X.measureText('8').width, w80 = X.measureText('80').width;
+  X.fillStyle = PINK; X.fillText('8', -w80 / 2, 240); X.fillStyle = '#fff'; X.fillText('0', -w80 / 2 + w8, 240); X.restore();
+  txt('医生', 220, 620, '400 34px Sans', '#C8C8CC', 'center', fin(t, B.E2 + 0.5) * (1 - gone));
+  if (t > tn) { const g = fin(t, ck(21, 2).t0, 0.6); X.save(); X.globalAlpha = (1 - 0.35 * gone) * g; inkDraw(P299(), 0, 0.5, [0, 0]); X.restore();
+    X.save(); X.globalAlpha = 1 - gone; rollDigits('29.9', 540, 1130, tn, t, 330, { align: 'center', color: i => i === 0 ? PINK : '#fff' }); X.restore();
+    txt('你', 540, 1230, '400 36px Sans', '#C8C8CC', 'center', fin(t, tn + 0.4) * (1 - gone)); }
+  const la = ease.outCubic(seg(t, tLeo, tLeo + 0.4)); leoCard(540, 820, 0.9 + 0.1 * spring(t - tLeo, { freq: 2.4, damp: 0.6 }), la * fout(t, B.E3, 0.25));
+}
+
+// ── 结尾（3D）：里程表的滚轮回来，29.9 → 30.0 ─────────────────────
+const CE = ck(23, 1).t0 + 0.32, LANDE = CE + 0.22;
+function drumValueE(i, t) { if (i === 6) { const u = t - CE; return u < 0 ? 10 + 0.55 * u : 10 + 0.0 * spring(u, { freq: 2.5, damp: 0.5 }); } if (i === 5) return 9 + spring(t - (CE - 0.08), { freq: 2.5, damp: 0.5 }); if (i === 4) return 2 + spring(t - (CE - 0.08 + 0.05), { freq: 2.5, damp: 0.5 }); return 0; }
+function sceneEnd3D(t) {
+  const P = v3(tween(t, [[B.E3, [2.3, -0.3, 4.1]], [CE, [2.1, -0.27, 4.25], ease.inOutSine], [CE + 0.7, [1.85, -0.2, 4.75], glide], [DUR, [1.85, -0.18, 5.0], ease.linear]]));
+  const L = v3(tween(t, [[B.E3, [1.0, 0, 0.3]], [CE, [0.92, 0, 0.3], ease.inOutSine], [CE + 0.7, [0.85, 0.02, 0.3], glide], [DUR, [0.85, 0.03, 0.3], ease.linear]]));
+  const kick = Math.exp(-Math.max(0, t - LANDE) / 0.12) * (t >= LANDE ? 1 : 0) * Math.sin((t - LANDE) * 60) * 0.015;
+  cam.position.copy(P); cam.position.y += kick; cam.lookAt(L); cam.rotateZ(tween(t, [[B.E3, 0.38], [CE, 0.36, ease.inOutSine], [CE + 0.7, 0.28, glide]])); cam.updateMatrixWorld();
+  for (let i = 0; i < 7; i++) drums[i].rotation.y = -((drumValueE(i, t) + 0.5) / 10) * Math.PI * 2;
+  window.PLATE.visible = false; scene.environmentRotation.y = -0.2 + (t - B.E3) * 0.09;
+  const dist = P.distanceTo(L); bokeh.uniforms.focus.value = dist; bokeh.uniforms.aperture.value = 0.0026; bokeh.uniforms.maxblur.value = 0.01;
+  drawBackdropA(t, LANDE, 0.12 + 0.3 * glide(seg(t, LANDE, LANDE + 1)));
+  composer.render();
+  X.save(); X.setTransform(1, 0, 0, 1, 0, 0); X.drawImage(gl.domElement, 0, 0); X.restore();
+  const tc = CAPS2[CAPS2.length - 1].t1, a = fin(t, tc - 0.05, 0.4);
+  if (a > 0) { X.save(); X.globalAlpha = a; if (AVATAR) { X.save(); X.beginPath(); X.arc(380, 1460, 34, 0, 7); X.clip(); X.drawImage(AVATAR, 346, 1426, 68, 68); X.restore(); } X.fillStyle = '#fff'; X.font = '48px Num'; X.fillText('Leo', 432, 1476); X.fillStyle = '#BDBDC2'; X.font = '400 34px Sans'; X.fillText('人为什么会这样', 536, 1474); X.restore(); }
+}
+
 window.DUR = DUR;
 window.render = t => {
   X.setTransform(S, 0, 0, S, 0, 0); X.globalCompositeOperation = 'source-over'; X.globalAlpha = 1;
   X.fillStyle = '#000'; X.fillRect(0, 0, W, H);
-  if (t < T.cutB) {
+  if (t >= A_END) {
+    if (t < B.Q0) sceneData(t); else if (t < B.P0) sceneQuiz(t); else if (t < B.LA) scenePair(t); else if (t < B.LB) sceneLens(t); else if (t < B.LIFE) sceneTitle(t);
+    else if (t < B.MED) sceneLife(t); else if (t < B.E2) sceneMed(t); else if (t < B.E3) sceneEnd2D(t); else sceneEnd3D(t);
+  } else if (t < T.cutB) {
+    window.PLATE.visible = true;
     const [P, L] = camA(t);
     const kick = Math.exp(-Math.max(0, t - T.land) / 0.12) * (t >= T.land ? 1 : 0) * Math.sin((t - T.land) * 60) * 0.02;
     cam.position.copy(P); cam.position.y += kick; cam.lookAt(L); cam.rotateZ(tween(t, [[0, 0.5], [T.carry - 0.05, 0.46, ease.inOutSine], [T.carry + 0.62, 0.3, glide], [T.pull, 0.28], [T.pull + 1.05, 0.05, glide]])); cam.updateMatrixWorld();
