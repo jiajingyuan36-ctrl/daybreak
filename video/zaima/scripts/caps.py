@@ -1,7 +1,7 @@
 # 字幕切分：每句按标点切短句，再用配音里的停顿（silencedetect）对上每个短句的起止；对不上时按字数分。
 # 超过 14 个字的短句再对半切。输出 caps.js：CAPS（字幕）和 CH（每句每个短句的起止，给画面和音效对点）。
 import json, re, subprocess
-nar = json.load(open('narration.json')); HL = ['在吗', '正在输入', '全想了一遍']
+nar = json.load(open('narration.json')); HL = ['在吗', '正在输入', '全想了一遍', '一个字都还没说', '早点来', '将近三成', '更怕等', '最猜不准', '一半一半', '只能等', '火锅还是烤肉', '这一顿饭', '把事一次说完', '最爱说']
 def speech(f):
     o = subprocess.run(['ffmpeg', '-i', f, '-af', 'silencedetect=n=-38dB:d=0.09', '-f', 'null', '-'], capture_output=True, text=True).stderr
     s = [float(x) for x in re.findall(r'silence_start: ([\d.]+)', o)]; e = [float(x) for x in re.findall(r'silence_end: ([\d.]+)', o)]
@@ -22,10 +22,20 @@ def split_long(c):
 caps, CH = [], []
 for L in nar['lines']:
     text = L['text'].replace('|', '，')
-    chunks = [c for c in re.split(r'[，。？：]', text) if c.strip()]
+    chunks = [c for c in re.split(r'[，。？：]', text) if c.strip(' “”"')]
     segs = speech(L['file'])
-    while len(segs) > len(chunks):  # 多出来的停顿：合并间隔最短的两段
-        k = min(range(len(segs) - 1), key=lambda i: segs[i + 1][0] - segs[i][1]); segs[k:k + 2] = [[segs[k][0], segs[k + 1][1]]]
+    if len(segs) > len(chunks):  # 停顿比短句多：按字数估的时长，把语音段分组对上每个短句（动态规划，误差平方和最小）
+        n, m = len(chunks), len(segs); tot = sum(len(c) for c in chunks); sp = segs[-1][1] - segs[0][0]; exp = [sp * len(c) / tot for c in chunks]
+        INF = 1e18; D = [[INF] * (m + 1) for _ in range(n + 1)]; P = [[0] * (m + 1) for _ in range(n + 1)]; D[0][0] = 0
+        for i in range(1, n + 1):
+            for j in range(i, m + 1):
+                for k in range(i - 1, j):
+                    if D[i - 1][k] == INF: continue
+                    c = D[i - 1][k] + (segs[j - 1][1] - segs[k][0] - exp[i - 1]) ** 2
+                    if c < D[i][j]: D[i][j] = c; P[i][j] = k
+        out, j = [], m
+        for i in range(n, 0, -1): k = P[i][j]; out.append([segs[k][0], segs[j - 1][1]]); j = k
+        segs = out[::-1]
     if len(segs) != len(chunks):  # 停顿数对不上：把相邻的语音段合并，或者按字数分
         tot = sum(len(c) for c in chunks); d = segs[-1][1]; st = segs[0][0]; acc = 0; segs = []
         for c in chunks: a = st + (d - st) * acc / tot; acc += len(c); segs.append([a, st + (d - st) * acc / tot])
