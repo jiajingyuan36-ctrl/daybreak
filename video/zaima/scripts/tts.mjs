@@ -4,7 +4,7 @@
 import { writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { LINES, VOICE } from '../script.mjs';
-const SPEED = 1.05, LEAD = 0.95;   // 前 0.9 秒是恐怖片字卡，之后开口
+const SPEED = 1.05, LEAD = 0.55;   // 0.25 秒通知落下，0.55 秒开口
 mkdirSync('audio/vo', { recursive: true });
 const plain = s => s.replace(/\{a:([^}]*)\}/g, '$1').replace(/\|/g, '');
 const dur = f => +execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString().trim();

@@ -45,20 +45,17 @@ def glitch(dur, seed=0):
 
 
 ck = lambda i, k: CH[i][k]['t0']
-ASK = ck(0, 2) - 0.05; REPLY = ck(1, 0) + 0.15; SEND = ck(1, 0) + 0.75; TYPE1 = ck(1, 1) + 0.35; STOP = ck(1, 2) - 0.02; TYPE2 = ck(1, 3) - 0.02; PUSH = ck(2, 0) - 0.15; THINK = ck(2, 1) - 0.25; CUT = 0.92
-def cut_at(x, t0, t1):  # 让一个声音在 t1 硬切（10ms 收尾）
-    n = int((t1 - t0) * SR); x = x.copy()
-    if n < len(x): x[n:] = 0; f = int(0.01 * SR); x[max(0, n - f):n] *= np.linspace(1, 0, min(f, n))
-    return x
-# 恐怖片字卡：低频重击 + 不和谐的钟 + 一根很高的弦，0.92 秒硬切
-hk = add(thud(52, 24, 1.4) * 1.0, bell(415.3, 1.414, 2.0, 2.5) * 0.25, bell(440, 1.5, 2.0, 2.5) * 0.22, bell(622.3, 1.33, 2.0, 2.0) * 0.18, noise(1.5, 60, 500, 0.003, 0.6) * 0.35)
-n = int(1.2 * SR); th = np.arange(n) / SR; screech = np.sin(2 * np.pi * (2550 - 120 * th) * th) * (0.5 + 0.5 * np.sin(2 * np.pi * 7 * th)) * np.clip(th / 0.15, 0, 1) * 0.08
-put(sfx, 0.05, cut_at(add(hk, screech), 0.05, CUT), 0.9)
-# 深夜屋里的底噪（切进聊天之后）
-n = int((DUR - CUT) * SR); th = np.arange(n) / SR; room = (np.sin(2 * np.pi * 50 * th) * 0.25 + bp(rng.standard_normal(n), 90, 320) * 0.35 + bp(rng.standard_normal(n), 3000, 7000) * 0.03) * np.clip(th / 0.08, 0, 1); put(bed, CUT, room, 0.22)
-# 消息进来：手机震一下 + 两声提示
-n = int(0.32 * SR); th = np.arange(n) / SR; buzz = np.sign(np.sin(2 * np.pi * 160 * th)) * 0.3 * (np.sin(np.pi * np.clip(th / 0.32, 0, 1)) ** 0.5) * (1 + 0.3 * np.sin(2 * np.pi * 23 * th)); buzz = bp(buzz, 80, 900)
-put(sfx, ASK - 0.02, buzz, 0.7); put(sfx, ASK + 0.02, tone(1174.7, 0.25, 0.08), 0.22); put(sfx, ASK + 0.11, tone(1568, 0.3, 0.12), 0.2)
+ASK = ck(0, 2) - 0.05; REPLY = ck(1, 0) + 0.15; SEND = ck(1, 0) + 0.75; TYPE1 = ck(1, 1) + 0.35; STOP = ck(1, 2) - 0.02; TYPE2 = ck(1, 3) - 0.02; PUSH = ck(2, 0) - 0.15; THINK = ck(2, 1) - 0.25
+DROP = 0.25; TAP = ASK - 0.22; OPEN = TAP + 0.42
+# 深夜屋里的底噪（从第 0 帧就有，很轻）
+n = int(DUR * SR); th = np.arange(n) / SR; room = (np.sin(2 * np.pi * 50 * th) * 0.25 + bp(rng.standard_normal(n), 90, 320) * 0.35 + bp(rng.standard_normal(n), 3000, 7000) * 0.03) * np.clip(th / 0.05, 0, 1); put(bed, 0, room, 0.22)
+# 通知落下：手机“嗡”两下 + 提示音 + 心里一沉的低频
+n = int(0.42 * SR); th = np.arange(n) / SR; env2 = ((th < 0.17) | ((th > 0.24) & (th < 0.41))).astype(float); buzz = bp(np.sign(np.sin(2 * np.pi * 165 * th)) * 0.3 * env2 * (1 + 0.3 * np.sin(2 * np.pi * 23 * th)), 80, 900)
+put(sfx, DROP - 0.02, buzz, 0.85); put(sfx, DROP + 0.02, tone(1174.7, 0.25, 0.08), 0.24); put(sfx, DROP + 0.11, tone(1568, 0.3, 0.12), 0.22); put(sfx, DROP, thud(64, 32, 0.5), 0.45)
+# 点开通知：轻点一下 + 往里推的气声
+put(sfx, TAP, add(noise(0.02, 1500, 7000, 0.0005, 0.005), tone(600, 0.03, 0.01) * 0.3), 0.35); put(sfx, TAP + 0.08, add(sweep(300, 1200, 0.3) * 0.4, noise(0.3, 800, 5000, 0.05, 0.08) * 0.3), 0.18)
+# 聊天里“在吗”冒出来：很轻的一声
+put(sfx, ASK + 0.02, add(tone(880, 0.12, 0.04), tone(1320, 0.1, 0.03) * 0.4), 0.12)
 # 回“在”：拼音三下 + 选字一下 + 发送
 for dt in (0.1, 0.24, 0.37, 0.52): put(sfx, REPLY + dt, add(noise(0.025, 1500, 7000, 0.0005, 0.006), tone(380, 0.03, 0.008) * 0.3), 0.35)
 put(sfx, SEND, add(sweep(500, 1800, 0.18) * 0.6, noise(0.18, 2000, 8000, 0.01, 0.05) * 0.3), 0.3)

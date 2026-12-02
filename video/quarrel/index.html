@@ -12,6 +12,7 @@ canvas{display:block;width:100vw;height:100vh;object-fit:contain}
 </style></head><body>
 <canvas id="c"></canvas>
 <script type="module">
+window.READY = false;   // 先声明没准备好，免得渲染器在字体加载完之前开拍
 // 第四期前 10 秒：像素格斗讲故事，数字故障只出现在“脑子断线”和转场，全息脑扫描是“脑子里面”，电影片头管调色、颗粒、推镜和结尾片名。
 const q = new URLSearchParams(location.search), W = 1080, H = 1920, DPR = +(q.get('dpr') || devicePixelRatio || 1);
 const cv = document.getElementById('c'); cv.width = W * DPR; cv.height = H * DPR; const X = cv.getContext('2d');

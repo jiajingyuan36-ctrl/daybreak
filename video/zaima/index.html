@@ -1,8 +1,6 @@
 <!doctype html>
 <html><head><meta charset="utf-8">
 <title>在吗 · 样片</title>
-<link rel="stylesheet" href="fonts/noto/900.css">
-<link rel="stylesheet" href="fonts/noto/500.css">
 <style>
 @font-face{font-family:Sans;src:url(fonts/SourceHanSansCN.woff2) format('woff2');font-weight:250 900}
 @font-face{font-family:Mono;src:url(fonts/DejaVuSansMono.ttf)}
@@ -12,6 +10,7 @@ canvas{display:block;width:100vw;height:100vh;object-fit:contain}
 </style></head><body>
 <canvas id="c"></canvas>
 <script type="module">
+window.READY = false;   // 先声明没准备好：渲染器看到 render 就会开拍，字体没加载完会拍出错帧
 // 第五期《在吗》样片：0.9 秒恐怖片字卡当钩子（C），之后是真实聊天界面（A），最后推到“正在输入”。
 const q = new URLSearchParams(location.search), W = 1080, H = 1920, DPR = +(q.get('dpr') || devicePixelRatio || 1);
 const cv = document.getElementById('c'); cv.width = W * DPR; cv.height = H * DPR; const X = cv.getContext('2d');
@@ -27,21 +26,37 @@ function T(x, s, px, py, font, col, al = 'left', a = 1, ls = 0) { if (a <= 0) re
 function rr(x, a, b, w, h, r) { x.beginPath(); x.roundRect(a, b, w, h, r); }
 
 // 时间点（全部从配音的真实停顿来）
-const ASK = ck(0, 2) - 0.05, REPLY = ck(1, 0) + 0.15, SEND = ck(1, 0) + 0.75, READ = SEND + 0.55, TYPE1 = ck(1, 1) + 0.35, STOP = ck(1, 2) - 0.02, TYPE2 = ck(1, 3) - 0.02, PUSH = ck(2, 0) - 0.15, THINK = ck(2, 1) - 0.25, CUT = 0.92;
+const ASK = ck(0, 2) - 0.05, REPLY = ck(1, 0) + 0.15, SEND = ck(1, 0) + 0.75, READ = SEND + 0.55, TYPE1 = ck(1, 1) + 0.35, STOP = ck(1, 2) - 0.02, TYPE2 = ck(1, 3) - 0.02, PUSH = ck(2, 0) - 0.15, THINK = ck(2, 1) - 0.25, DROP = 0.25, TAP = ASK - 0.22, OPEN = TAP + 0.42, CUT = TAP + 0.1;
 
-// ── 恐怖片字卡（C）：开场 0.9 秒 ─────────────
-const HOOK = (() => { const [c, x] = mk(); x.fillStyle = '#070505'; x.fillRect(0, 0, W, H); const g = x.createRadialGradient(540, 880, 50, 540, 940, 900); g.addColorStop(0, 'rgba(120,10,14,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  const [t, tx] = mk(); tx.font = '900 360px "Noto Serif SC"'; tx.textAlign = 'center'; tx.fillStyle = '#efe4d2'; tx.fillText('在吗', 520, 1000);
-  const d = tx.getImageData(0, 0, W, H); for (let i = 0; i < d.data.length; i += 4) { const px = (i / 4) % W, py = (i / 4) / W | 0, n = hash(px >> 2, py >> 2) * .6 + hash(px, py) * .4; if (n < .13) d.data[i + 3] = 0; else if (n < .2) d.data[i + 3] *= .5; } tx.putImageData(d, 0, 0);
-  x.save(); x.globalCompositeOperation = 'lighter'; x.globalAlpha = .5; x.filter = 'sepia(1) saturate(6) hue-rotate(-30deg)'; x.drawImage(t, -6, 0); x.restore(); x.drawImage(t, 0, 0);
-  T(x, '？', 985, 800, '900 150px "Noto Serif SC"', '#c4141e', 'center');
-  for (let i = 0; i < 3; i++) { const cx = 420 + i * 120, cy = 1150, len = [120, 210, 150][i]; x.fillStyle = '#b01018'; x.beginPath(); x.arc(cx, cy, 26, 0, 7); x.fill(); x.beginPath(); x.moveTo(cx - 12, cy); x.quadraticCurveTo(cx - 8, cy + len * .6, cx, cy + len); x.quadraticCurveTo(cx + 8, cy + len * .6, cx + 12, cy); x.fill(); x.beginPath(); x.arc(cx, cy + len, 11, 0, 7); x.fill(); }
-  T(x, '23 : 47', 540, 360, '500 46px "Noto Serif SC"', '#b9a58a', 'center', 1, 24);
-  const gd = x.getImageData(0, 0, W, H); for (let i = 0; i < gd.data.length; i += 4) { const n = (hash(i, 5) - .5) * 30; gd.data[i] += n; gd.data[i + 1] += n; gd.data[i + 2] += n; } x.putImageData(gd, 0, 0);
-  const v = x.createRadialGradient(540, 900, 300, 540, 960, 1150); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.8)'); x.fillStyle = v; x.fillRect(0, 0, W, H); return c; })();
-function hook(t) { const k = seg(t, 0, CUT), z = 1.0 + 0.06 * eo(k), fl = t < 0.05 ? 1 : t < 0.09 ? 1.4 : t < 0.12 ? 0.7 : 1;
-  X.save(); X.translate(540, 960); X.scale(z, z); X.translate(-540, -960); X.globalAlpha = Math.min(1, fl); X.drawImage(HOOK, 0, 0); X.restore();
-  if (fl > 1) { X.fillStyle = 'rgba(255,240,230,.25)'; X.fillRect(0, 0, W, H); } }
+// ── 锁屏通知（开场）：23:47，“嗡”一下，老板：在吗？ ─────────────
+let LOCKBG, LOCKBLUR;
+function buildLock() { LOCKBG = (() => { const [c, x] = mk(); const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0c1128'); g.addColorStop(1, '#040509'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  for (const [cx, cy, r, col] of [[200, 1300, 520, 'rgba(70,60,190,.35)'], [900, 600, 460, 'rgba(20,110,140,.25)'], [600, 1700, 400, 'rgba(110,40,120,.22)']]) { const rg = x.createRadialGradient(cx, cy, 0, cx, cy, r); rg.addColorStop(0, col); rg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = rg; x.fillRect(0, 0, W, H); }
+  x.fillStyle = '#f2f2f2'; for (let i = 0; i < 4; i++) x.fillRect(850 + i * 16, 82 - i * 7, 10, 10 + i * 7); rr(x, 930, 64, 72, 34, 9); x.strokeStyle = '#f2f2f2'; x.lineWidth = 3; x.stroke(); rr(x, 936, 70, 22, 22, 5); x.fill(); x.fillRect(1004, 74, 5, 14);
+  // 小锁
+  x.strokeStyle = '#e8eaf0'; x.lineWidth = 6; x.beginPath(); x.arc(540, 168, 18, Math.PI, 0); x.stroke(); x.fillStyle = '#e8eaf0'; rr(x, 516, 166, 48, 40, 8); x.fill();
+  T(x, '12月2日 星期三', 540, 300, '500 44px Sans', 'rgba(240,242,248,.85)', 'center');
+  T(x, '23:47', 540, 560, '200 280px Thin', '#f4f5fa', 'center', 1, -4);
+  for (const cx of [150, 930]) { x.fillStyle = 'rgba(255,255,255,.14)'; x.beginPath(); x.arc(cx, 1740, 66, 0, 7); x.fill(); }
+  x.strokeStyle = '#f2f2f2'; x.lineWidth = 5; rr(x, 136, 1712, 28, 50, 8); x.stroke(); rr(x, 902, 1722, 56, 40, 10); x.stroke(); x.beginPath(); x.arc(930, 1742, 12, 0, 7); x.stroke();
+  x.fillStyle = 'rgba(255,255,255,.85)'; rr(x, 400, 1872, 280, 10, 5); x.fill();
+  const v = x.createRadialGradient(540, 960, 500, 540, 960, 1200); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.5)'); x.fillStyle = v; x.fillRect(0, 0, W, H); return c; })();
+LOCKBLUR = (() => { const [c, x] = mk(); x.filter = 'blur(28px)'; x.drawImage(LOCKBG, 0, 0); return c; })(); }
+function lock(t) { const ny = lerp(-320, 780, spring(t - DROP, 1.6, 0.62)), press = t >= TAP && t < TAP + 0.12 ? 0.97 : 1;
+  const [L, lx] = [LK, lkx]; lx.clearRect(0, 0, W, H); lx.drawImage(LOCKBG, 0, 0);
+  if (t >= DROP) { lx.save(); lx.translate(540, ny + 130); lx.scale(press, press); lx.translate(-540, -(ny + 130));
+    lx.save(); rr(lx, 50, ny, 980, 260, 50); lx.clip(); lx.drawImage(LOCKBLUR, 0, 0); lx.fillStyle = 'rgba(255,255,255,.17)'; lx.fillRect(50, ny, 980, 260); lx.restore();
+    lx.strokeStyle = 'rgba(255,255,255,.12)'; lx.lineWidth = 2; rr(lx, 50, ny, 980, 260, 50); lx.stroke();
+    lx.fillStyle = '#5b4bdb'; rr(lx, 70, ny + 44, 116, 116, 28); lx.fill(); lx.fillStyle = '#fff'; rr(lx, 96, ny + 70, 64, 46, 16); lx.fill(); lx.beginPath(); lx.moveTo(108, ny + 112); lx.lineTo(102, ny + 134); lx.lineTo(126, ny + 114); lx.fill();
+    T(lx, '消息', 222, ny + 72, '500 36px Sans', 'rgba(240,242,248,.7)'); T(lx, '现在', 990, ny + 72, '400 34px Sans', 'rgba(240,242,248,.6)', 'right');
+    T(lx, '老板', 222, ny + 146, '700 62px Sans', '#fff'); T(lx, '在吗？', 222, ny + 222, '500 60px Sans', '#f4f5fa'); lx.restore();
+    // 点一下：一圈水波
+    const k = seg(t, TAP, TAP + 0.35); if (k > 0 && k < 1) { lx.strokeStyle = `rgba(255,255,255,${0.5 * (1 - k)})`; lx.lineWidth = 6; lx.beginPath(); lx.arc(600, ny + 140, 30 + 150 * eo(k), 0, 7); lx.stroke(); lx.fillStyle = `rgba(255,255,255,${0.18 * (1 - k)})`; lx.beginPath(); lx.arc(600, ny + 140, 46, 0, 7); lx.fill(); } }
+  // 镜头：通知落下后慢慢推近；点开时一下推进通知里
+  const m = eio(seg(t, CUT, OPEN)), z = lerp(1, 1.04, eo(seg(t, DROP, TAP))) * lerp(1, 3.2, m), fy = lerp(lerp(960, 900, eo(seg(t, DROP, TAP))), ny + 130, m);
+  const sh = seg(t, DROP, DROP + 0.25), dx = sh > 0 && sh < 1 ? Math.sin(t * 160) * 9 * (1 - sh) : 0;
+  X.save(); X.globalAlpha = 1 - clamp(m * 2.6); X.translate(540 + dx, 960); X.scale(z, z); X.translate(-540, -fy); X.drawImage(L, 0, 0); X.restore(); }
+const [LK, lkx] = mk();
 
 // ── 聊天界面（A）：按时间长出来 ─────────────
 const AV = (x, ax, ay, col, ch) => { x.fillStyle = col; rr(x, ax, ay, 104, 104, 22); x.fill(); T(x, ch, ax + 52, ay + 70, '700 46px Sans', '#fff', 'center'); };
@@ -88,8 +103,7 @@ const [BL, blx] = mk(), [SH, shx] = mk();
 
 window.render = (t) => {
   X.setTransform(DPR, 0, 0, DPR, 0, 0); X.globalAlpha = 1; X.filter = 'none'; X.globalCompositeOperation = 'source-over'; X.fillStyle = '#000'; X.fillRect(0, 0, W, H);
-  if (t < CUT) hook(t);
-  else {
+  if (t >= CUT) {
     chat(t);
     // 镜头：手持的轻微漂移；最后一句推到“正在输入”上
     const p = eio(seg(t, PUSH, PUSH + 1.6)), z = lerp(1.06, 1.7, p) + 0.03 * seg(t, CUT, PUSH), fx = lerp(540, 330, p), fy = lerp(960, 1190 + 52 + scrollOff(t) - 40, p);
@@ -107,14 +121,15 @@ window.render = (t) => {
     if (t > PUSH) { const bpm = lerp(78, 132, seg(t, PUSH, DUR)), ph = ((t - PUSH) * bpm / 60) % 1, beat = Math.exp(-ph * 7) * seg(t, PUSH, PUSH + 0.8); const vg = X.createRadialGradient(540, 960, 500, 540, 960, 1150); vg.addColorStop(0, 'rgba(120,10,20,0)'); vg.addColorStop(1, `rgba(120,10,20,${0.45 * beat})`); X.fillStyle = vg; X.fillRect(0, 0, W, H); }
     // 屏幕玻璃的一道反光
     const sp = X.createLinearGradient(0, 0, W, H); sp.addColorStop(0, 'rgba(255,255,255,.06)'); sp.addColorStop(.35, 'rgba(255,255,255,0)'); X.fillStyle = sp; X.fillRect(0, 0, W, H);
-    caption(t);
     // 从字卡硬切进来的第一帧：一下白
-    if (t < CUT + 0.035) { X.fillStyle = 'rgba(255,255,255,.35)'; X.fillRect(0, 0, W, H); }
   }
+  if (t < OPEN) lock(t);
+  caption(t);
   X.globalCompositeOperation = 'overlay'; X.globalAlpha = .14; X.drawImage(GR[step(t, 24) % 6], 0, 0, W, H); X.globalCompositeOperation = 'source-over'; X.globalAlpha = 1; X.drawImage(VIG, 0, 0);
 };
 await document.fonts.ready;
-await Promise.all(['900 40px Sans', '700 40px Sans', '600 40px Sans', '500 40px Sans', '400 40px Sans', '300 40px Sans', '28px Mono', '40px Thin', '900 40px "Noto Serif SC"', '500 40px "Noto Serif SC"'].map(f => document.fonts.load(f, '在吗？老板我已读对方正在输入…昨天明天的会改到十点好的发送周一那份报还没回邮件价单第版下午句吐槽页上报销群里个表情三迟五分钟晚十一点四七两字你了一“”。面显示停又就这几秒经把干过活全想遍')));
+await Promise.all(['900 40px Sans', '700 40px Sans', '600 40px Sans', '500 40px Sans', '400 40px Sans', '300 40px Sans', '28px Mono', '40px Thin'].map(f => document.fonts.load(f, '在吗？老板我已读对方正在输入…昨天明天的会改到十点好的发送周一那份报还没回邮件价单第版下午句吐槽页上报销群里个表情三迟五分钟晚十一点四七两字你了一“”。面显示停又就这几秒经把干过活全想遍')));
+buildLock();
 window.render(+(q.get('t') || 0));
 window.READY = true;
 </script></body></html>
