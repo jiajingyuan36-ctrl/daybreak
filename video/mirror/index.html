@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>在我眼里的你</title>
+<style>
+  @font-face { font-family: "NSerif"; src: url(fonts/serif-900.woff2) format("woff2"); font-weight: 900; }
+  @font-face { font-family: "NSerif"; src: url(fonts/serif-600.woff2) format("woff2"); font-weight: 600; }
+  @font-face { font-family: "NSans"; src: url(fonts/sans-400.woff2) format("woff2"); font-weight: 400; }
+  @font-face { font-family: "JBMono"; src: url(fonts/mono-400.woff2) format("woff2"); font-weight: 400; }
+  html, body { margin: 0; background: #08080b; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module" src="./preview.js"></script>
+<script type="module">
+window.READY = false;
+import { DUR, CAPS, T, BEAT } from './timeline.js';
+import { PROMPT, DAYS, CLICHES, QUOTE, GOLDS, BRAND_GOLD, TILES, KEEP, COMMENT, LABELS, TERM, SIGN } from './content.js';
+import { seg, lerp, clamp, ease, glide, snap, whip, spring, hash, rgba, mix, stageSize, setupCanvas, loadFonts, TAU } from './motion.js';
+
+const { W, H } = stageSize();
+const ctx = setupCanvas(document.getElementById('c'), W, H);
+const U = Math.min(W, H) / 1080;
+const C = { bg: '#08080b', ink: '#F4EFE6', dim: '#8E8A82', gold: BRAND_GOLD };
+const SERIF = (w, s) => `${w} ${s}px "NSerif", serif`;
+const MONO = s => `400 ${s}px "JBMono", "NSans", monospace`;
+const SANS = s => `400 ${s}px "NSans", sans-serif`;
+const X0 = 96 * U, CW = W - 2 * X0;
+const CAP_Y = 0.255 * H;               // 字幕块顶
+const ZONE = [0.45 * H, 0.78 * H];     // 图形区
+const io = (t, a, b, inD = 0.4, outD = 0.3) => Math.min(glide(seg(t, a, a + inD)), 1 - ease.inCubic(seg(t, b - outD, b)));
+
+// ───────── 星：269 次提交，每颗星的位置由它的序号决定 ─────────
+const COMMITS = [];
+DAYS.forEach(([d, n], di) => { for (let k = 0; k < n; k++) COMMITS.push({ di, k }); });
+const NC = COMMITS.length;
+const STARS = COMMITS.map((c, i) => ({
+  x: hash(i, 11) * W, y: hash(i, 23) * H,
+  r: (0.9 + 1.6 * hash(i, 37) ** 2) * U,
+  f: 0.5 + 1.3 * hash(i, 41), p: hash(i, 53) * TAU, gold: hash(i, 67) < 0.12,
+}));
+const colW = CW / DAYS.length;
+const HIST_BASE = 0.735 * H, DOT = 11.5 * U;
+const slot = c => ({ x: X0 + (c.di + 0.5) * colW, y: HIST_BASE - (c.k + 0.5) * DOT });
+
+function starAt(i, t) {
+  const s = STARS[i];
+  const y = ((s.y - t * 7 * U) % H + H) % H;   // 很慢地往上漂
+  return { x: s.x, y };
+}
+
+// ───────── 颗粒：4 张预生成噪声，按帧号轮换（确定性） ─────────
+const GRAIN = [0, 1, 2, 3].map(seed => {
+  const g = document.createElement('canvas'); g.width = 270; g.height = 480;
+  const gx = g.getContext('2d'), im = gx.createImageData(270, 480);
+  for (let i = 0; i < 270 * 480; i++) { const v = hash(i, seed + 101) * 255; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
+  gx.putImageData(im, 0, 0); return g;
+});
+
+// ───────── 小工具 ─────────
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, Math.min(r, h / 2, w / 2)); }
+function star4(x, y, r, color, a = 1) {
+  ctx.save(); ctx.globalAlpha *= a; ctx.fillStyle = color; ctx.beginPath();
+  for (let i = 0; i < 8; i++) { const ang = i * Math.PI / 4 - Math.PI / 2, rad = i % 2 ? r * 0.22 : r; ctx.lineTo(x + Math.cos(ang) * rad, y + Math.sin(ang) * rad); }
+  ctx.closePath(); ctx.fill(); ctx.restore();
+}
+function label(text, x, y, a, color = C.gold, size = 28 * U) {
+  if (a <= 0) return; ctx.save(); ctx.globalAlpha = a; ctx.font = MONO(size); ctx.fillStyle = color; ctx.textBaseline = 'alphabetic'; ctx.fillText(text, x, y); ctx.restore();
+}
+
+// ───────── 字幕 ─────────
+const CAPLAYOUT = CAPS.map(([t0, t1, text, kind]) => {
+  const size = kind === 'hero' ? 168 * U : kind === 'gold' ? 124 * U : 84 * U;
+  const lines = text.split('\n');
+  ctx.font = SERIF(900, size);
+  let s = size; const wmax = Math.max(...lines.map(l => ctx.measureText(l).width));
+  if (wmax > CW) s = size * CW / wmax;
+  return { t0, t1, lines, kind, size: s };
+});
+function drawCaption(t, L) {
+  if (t < L.t0 || t > L.t1) return;
+  const lh = L.size * 1.3;
+  const top = L.kind === 'hero' ? 0.42 * H : CAP_Y;
+  const ex = ease.inCubic(seg(t, L.t1 - 0.3, L.t1));
+  const endHold = L.t1 >= DUR - 1e-3;
+  const e = endHold ? 0 : ex;
+  ctx.save();
+  ctx.font = SERIF(900, L.size); ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = L.kind === 'gold' ? C.gold : C.ink;
+  let ci = 0;
+  L.lines.forEach((line, li) => {
+    const base = top + li * lh + L.size * 0.88 - e * L.size * 0.35;
+    ctx.save(); ctx.beginPath(); ctx.rect(X0 - 20 * U, base - L.size * 1.05, CW + 40 * U, L.size * 1.35); ctx.clip();
+    let x = X0;
+    for (const ch of line) {
+      const st = L.t0 + ci * 0.024, k = glide(seg(t, st, st + 0.5));
+      ctx.globalAlpha = k * (1 - e);
+      ctx.fillText(ch, x, base + (1 - k) * L.size * 0.62);
+      x += ctx.measureText(ch).width; ci++;
+    }
+    ctx.restore();
+  });
+  // 星形细线：字幕下面一道金线，末端一颗小星（网站「夜空版画」的分隔线）
+  const lineY = top + L.lines.length * lh + 18 * U - e * L.size * 0.35;
+  const g = glide(seg(t, L.t0 + 0.15, L.t0 + 0.9)) * (1 - e);
+  if (g > 0 && L.kind !== 'hero') {
+    const len = 150 * U * g;
+    const grad = ctx.createLinearGradient(X0, 0, X0 + len, 0);
+    grad.addColorStop(0, rgba(C.gold, 0.9)); grad.addColorStop(1, rgba(C.gold, 0.15));
+    ctx.globalAlpha = 1; ctx.fillStyle = grad; ctx.fillRect(X0, lineY, len, 1.6 * U);
+    star4(X0 + len + 12 * U, lineY + 0.8 * U, 9 * U, C.gold, g);
+  }
+  ctx.restore();
+}
+
+// ───────── 背景 ─────────
+function drawBackground(t) {
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  // 冷暖两团极淡的光，慢慢移动
+  const gx = W * (0.3 + 0.08 * Math.sin(t * 0.11)), gy = H * (0.36 + 0.05 * Math.cos(t * 0.09));
+  const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, H * 0.7);
+  g.addColorStop(0, 'rgba(197,165,110,0.07)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+function starAlpha(i, t) { const s = STARS[i]; return 0.55 + 0.45 * Math.sin(t * s.f + s.p); }
+function drawStars(t, a) {
+  if (a <= 0) return;
+  ctx.save();
+  for (let i = 0; i < NC; i++) {
+    const s = STARS[i], p = starAt(i, t);
+    ctx.globalAlpha = a * starAlpha(i, t) * 0.75;
+    ctx.fillStyle = s.gold ? C.gold : C.ink;
+    ctx.beginPath(); ctx.arc(p.x, p.y, s.r, 0, TAU); ctx.fill();
+    if (s.r > 2.1 * U) star4(p.x, p.y, s.r * 3.2, s.gold ? C.gold : C.ink, 0.5 * a * starAlpha(i, t));
+  }
+  ctx.restore();
+}
+function drawGrain(t) {
+  ctx.save(); ctx.globalAlpha = 0.055; ctx.globalCompositeOperation = 'overlay';
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(GRAIN[Math.floor(t * 24) % 4], 0, 0, W, H); ctx.restore();
+  const v = ctx.createRadialGradient(W / 2, H * 0.48, H * 0.25, W / 2, H * 0.48, H * 0.78);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.55)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+}
+
+// ───────── 1 输入框 ─────────
+function drawAsk(t) {
+  if (t > 3.8) return;
+  const enter = spring(t - 0.05, { freq: 1.8, damp: 0.9 });
+  const out = whip(seg(t, T.send + 0.05, T.send + 0.6));
+  const bw = CW + 24 * U, bh = 250 * U, bx = X0 - 12 * U, by = 0.40 * H + (1 - enter) * 70 * U - out * 180 * U;
+  ctx.save(); ctx.globalAlpha = clamp(enter * 1.4) * (1 - out);
+  rr(bx, by, bw, bh, 26 * U); ctx.fillStyle = 'rgba(244,239,230,0.035)'; ctx.fill();
+  ctx.lineWidth = 2 * U; ctx.strokeStyle = 'rgba(197,165,110,0.38)'; ctx.stroke();
+  // 左上角小标签
+  rr(bx + 28 * U, by + 26 * U, 150 * U, 40 * U, 20 * U); ctx.strokeStyle = 'rgba(197,165,110,0.6)'; ctx.lineWidth = 1.5 * U; ctx.stroke();
+  ctx.fillStyle = C.gold; ctx.beginPath(); ctx.arc(bx + 50 * U, by + 46 * U, 5 * U, 0, TAU); ctx.fill();
+  ctx.font = MONO(22 * U); ctx.textBaseline = 'middle'; ctx.fillText('Claude', bx + 64 * U, by + 47 * U);
+  // 打字
+  const n = Math.floor(clamp(seg(t, T.typeA, T.typeB)) * PROMPT.length + 1e-6);
+  const txt = PROMPT.slice(0, n);
+  ctx.font = SERIF(600, 54 * U); ctx.fillStyle = C.ink; ctx.textBaseline = 'alphabetic';
+  const tx = bx + 34 * U, ty = by + 150 * U;
+  ctx.fillText(txt, tx, ty);
+  if (t < T.send && Math.floor(t * 2.4) % 2 === 0 || (t >= T.typeA && t < T.typeB)) {
+    const cw = ctx.measureText(txt).width;
+    ctx.fillStyle = C.gold; ctx.fillRect(tx + cw + 6 * U, ty - 46 * U, 3 * U, 56 * U);
+  }
+  // 发送键
+  const ready = seg(t, T.typeB - 0.1, T.typeB + 0.2);
+  const press = 1 - 0.18 * Math.max(0, 1 - Math.abs(t - T.send) / 0.12);
+  const sx = bx + bw - 58 * U, sy = by + bh - 54 * U, r = 28 * U * press;
+  ctx.beginPath(); ctx.arc(sx, sy, r, 0, TAU);
+  ctx.fillStyle = mix('#3a352d', C.gold, ready); ctx.fill();
+  ctx.strokeStyle = C.bg; ctx.lineWidth = 3.2 * U; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(sx, sy + 11 * U * press); ctx.lineTo(sx, sy - 11 * U * press); ctx.moveTo(sx - 9 * U * press, sy - 2 * U * press); ctx.lineTo(sx, sy - 11 * U * press); ctx.lineTo(sx + 9 * U * press, sy - 2 * U * press); ctx.stroke();
+  ctx.restore();
+}
+
+// ───────── 2 仓库：269 个点落进 29 天，再升上去变成星 ─────────
+function drawRepo(t) {
+  if (t < T.histA || t > T.liftB + 0.1) return 0;
+  ctx.save();
+  const appear = i => T.histA + (i / NC) * (T.histB - T.histA);
+  let shown = 0;
+  for (let i = 0; i < NC; i++) {
+    const a0 = appear(i); if (t < a0) continue; shown++;
+    const k = spring(t - a0, { freq: 3.2, damp: 0.7 });
+    const s = slot(COMMITS[i]), p = starAt(i, t);
+    const st = T.lift + hash(i, 7) * 0.8, lk = ease.inOutCubic(seg(t, st, st + 0.9));
+    const x = lerp(s.x, p.x, lk), y = lerp(s.y - (1 - k) * 40 * U, p.y, lk);
+    const r = lerp(4.2 * U * k, STARS[i].r, lk);
+    ctx.globalAlpha = lerp(0.95, 0.75 * starAlpha(i, t), lk);
+    ctx.fillStyle = lk > 0.5 && STARS[i].gold ? C.gold : C.ink;
+    ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TAU); ctx.fill();
+  }
+  // 基线、日期、计数
+  const la = io(t, T.histA - 0.1, T.lift + 0.6, 0.4, 0.5);
+  ctx.globalAlpha = la;
+  ctx.fillStyle = 'rgba(244,239,230,0.35)'; ctx.fillRect(X0, HIST_BASE + 8 * U, CW * glide(seg(t, T.histA - 0.1, T.histA + 0.8)), 1.5 * U);
+  label('11.01', X0, HIST_BASE + 48 * U, la, C.dim, 26 * U);
+  ctx.font = MONO(26 * U); const w = ctx.measureText('12.02').width;
+  label('12.02', X0 + CW - w, HIST_BASE + 48 * U, la, C.dim, 26 * U);
+  const days = new Set(COMMITS.slice(0, shown).map(c => c.di)).size;
+  label(`${shown} 次提交 · ${days} 天`, X0, HIST_BASE + 108 * U, la, C.gold, 34 * U);
+  ctx.restore();
+  return 1;
+}
+
+// ───────── 3 清单：41 句，一句句划掉 ─────────
+const LIST = (() => {
+  ctx.font = SERIF(600, 38 * U);
+  const gap = 30 * U, lh = 66 * U; let x = X0, y = ZONE[0] + 30 * U; const out = [];
+  CLICHES.forEach((w, i) => {
+    const ww = ctx.measureText(w).width;
+    if (x + ww > X0 + CW) { x = X0; y += lh; }
+    out.push({ w, x, y, ww }); x += ww + gap;
+  });
+  return out;
+})();
+const strikeT = i => T.strikeA + i * (T.strikeB - T.strikeA) / CLICHES.length;
+function drawList(t) {
+  if (t < 14.4 || t > 25.6) return;
+  ctx.save(); ctx.font = SERIF(600, 38 * U); ctx.textBaseline = 'alphabetic';
+  const quoteDim = 1 - 0.75 * glide(seg(t, T.quote - 0.5, T.quote + 0.3));
+  LIST.forEach((it, i) => {
+    const a0 = 14.5 + i * 0.03, k = glide(seg(t, a0, a0 + 0.5));
+    const st = strikeT(i), sk = glide(seg(t, st, st + 0.16)), dimK = seg(t, st + 0.1, st + 0.45);
+    const fall = ease.inCubic(seg(t, 23.5 + hash(i, 3) * 0.9, 24.6 + hash(i, 3) * 0.9));
+    const y = it.y + (1 - k) * 24 * U + fall * 260 * U;
+    const a = k * lerp(0.9, 0.32, dimK) * quoteDim * (1 - fall);
+    if (a <= 0.003) return;
+    ctx.globalAlpha = a; ctx.fillStyle = C.ink; ctx.fillText(it.w, it.x, y);
+    if (sk > 0) { ctx.globalAlpha = clamp(a * 2.4); ctx.fillStyle = C.gold; ctx.fillRect(it.x - 4 * U, y - 13 * U, (it.ww + 8 * U) * sk, 3 * U); }
+  });
+  ctx.restore();
+  // 留言
+  const qa = io(t, T.quote, 23.6, 0.5, 0.45);
+  if (qa > 0) {
+    const qw = CW, qh = 230 * U, qx = X0, qy = 0.50 * H + (1 - qa) * 30 * U;
+    ctx.save(); ctx.globalAlpha = qa;
+    ctx.fillStyle = 'rgba(8,8,11,0.86)'; ctx.fillRect(qx, qy, qw, qh);
+    ctx.strokeStyle = rgba(C.gold, 0.75); ctx.lineWidth = 2 * U; ctx.strokeRect(qx, qy, qw, qh);
+    ctx.lineWidth = 1 * U; ctx.strokeRect(qx + 12 * U, qy + 12 * U, qw - 24 * U, qh - 24 * U);
+    ctx.font = SERIF(600, 54 * U); ctx.fillStyle = C.ink; ctx.textBaseline = 'alphabetic';
+    const q = `“${QUOTE}。”`, qx0 = qx + 46 * U, qb = qy + 112 * U;
+    ctx.fillText(q, qx0, qb);
+    // 「别慌」两个字被金线划掉
+    const pre = ctx.measureText(`“${QUOTE.slice(0, QUOTE.indexOf('别慌'))}`).width, bw = ctx.measureText('别慌').width;
+    const sk = glide(seg(t, 21.6, 21.85));
+    if (sk > 0) { ctx.fillStyle = C.gold; ctx.fillRect(qx0 + pre - 4 * U, qb - 18 * U, (bw + 8 * U) * sk, 4 * U); }
+    ctx.font = MONO(26 * U); ctx.fillStyle = C.dim; ctx.fillText('用户留言 · 2026.11.11', qx0, qy + 180 * U);
+    ctx.restore();
+  }
+}
+
+// ───────── 4 金色：109 处收成一种 ─────────
+const SW = (() => {
+  const cols = 14, n = 109, cell = CW / cols, sq = cell * 0.74, out = [];
+  const gy = ZONE[0] + 40 * U;
+  for (let i = 0; i < n; i++) {
+    const c = i % cols, r = Math.floor(i / cols);
+    out.push({ x: X0 + c * cell + (cell - sq) / 2, y: gy + r * cell, sq, col: GOLDS[Math.floor(hash(i, 91) * GOLDS.length)] });
+  }
+  const rows = Math.ceil(n / cols);
+  return { out, cx: X0 + CW / 2, cy: gy + rows * cell / 2 - cell * 0.13, big: 230 * U };
+})();
+function drawGold(t) {
+  if (t < T.swatchA - 0.1 || t > 36.7) return;
+  ctx.save();
+  const shrink = ease.inBack(seg(t, 35.7, 36.55));
+  SW.out.forEach((s, i) => {
+    const d = Math.hypot(s.x - SW.cx, s.y - SW.cy) / (CW / 2);
+    const a0 = T.swatchA + i / 109 * (T.swatchB - T.swatchA);
+    const k = spring(t - a0, { freq: 2.8, damp: 0.62 });
+    if (k <= 0) return;
+    const m0 = T.merge + (1 - d) * 0.35, mk = ease.inOutCubic(seg(t, m0, m0 + 0.95));
+    const size = lerp(s.sq * k, SW.big, mk) * (1 - shrink);
+    const x = lerp(s.x + s.sq / 2, SW.cx, mk), y = lerp(s.y + s.sq / 2, SW.cy, mk);
+    ctx.globalAlpha = clamp(k);
+    ctx.fillStyle = mk > 0 ? mix(s.col, BRAND_GOLD, Math.min(1, mk * 1.15)) : s.col;
+    ctx.fillRect(x - size / 2, y - size / 2, size, size);
+  });
+  // 落定时一圈细框
+  const sp = seg(t, T.mergeB, T.mergeB + 0.8);
+  if (sp > 0 && sp < 1) { const r = SW.big / 2 + 70 * U * glide(sp); ctx.globalAlpha = (1 - sp) * 0.8; ctx.strokeStyle = C.gold; ctx.lineWidth = 2 * U; ctx.strokeRect(SW.cx - r, SW.cy - r, 2 * r, 2 * r); }
+  const la = io(t, T.mergeB - 0.1, 35.7, 0.5, 0.35);
+  ctx.font = MONO(40 * U); const tw = ctx.measureText('#C5A56E').width;
+  label('#C5A56E', SW.cx - tw / 2, SW.cy + SW.big / 2 + 80 * U, la, C.gold, 40 * U);
+  ctx.restore();
+}
+
+// ───────── 5 点子：满屏，一刀砍下，只留一块 ─────────
+const TL = (() => {
+  const cols = 3, gap = 18 * U, tw = (CW - gap * 2) / cols, th = 86 * U, out = [];
+  const order = TILES.map((_, i) => i); order.splice(order.indexOf(KEEP), 1); order.splice(7, 0, KEEP); // 「每日塔罗」放在第 3 行中间
+  order.forEach((ti, s) => { const c = s % cols, r = Math.floor(s / cols); out.push({ name: TILES[ti], keep: ti === KEEP, x: X0 + c * (tw + gap), y: ZONE[0] + 10 * U + r * (th + gap), w: tw, h: th, s }); });
+  return out;
+})();
+const CARD = { cx: W / 2, cy: 0.615 * H, w: 420 * U, h: 700 * U };
+function tileGeom(it, t) {
+  if (!it.keep) return { x: it.x, y: it.y, w: it.w, h: it.h };
+  const k = ease.inOutCubic(seg(t, T.toCard, T.cardSet));
+  return { x: lerp(it.x, CARD.cx - CARD.w / 2, k), y: lerp(it.y, CARD.cy - CARD.h / 2, k), w: lerp(it.w, CARD.w, k), h: lerp(it.h, CARD.h, k) };
+}
+function drawTiles(t) {
+  if (t < T.tilesA - 0.1 || t > T.cardSet + 0.05) return;
+  ctx.save(); ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  for (const it of TL) {
+    const a0 = T.tilesA + it.s * (T.tilesB - T.tilesA) / TL.length;
+    const k = spring(t - a0, { freq: 3, damp: 0.68 });
+    if (k <= 0) continue;
+    let dx = 0, dy = 0, rot = 0, a = clamp(k * 1.3);
+    if (!it.keep && t > T.slash) {
+      const dt = Math.max(0, t - T.slash - hash(it.s, 5) * 0.12);
+      dy = 700 * U * dt + 0.5 * 7600 * U * dt * dt; dx = (hash(it.s, 9) - 0.5) * 420 * U * dt; rot = (hash(it.s, 13) - 0.5) * 3.2 * dt;
+      a *= 1 - seg(dt, 0.18, 0.5);
+    }
+    if (a <= 0.003) continue;
+    const g = tileGeom(it, t), sc = 0.86 + 0.14 * k;
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.translate(g.x + g.w / 2 + dx, g.y + g.h / 2 + dy); ctx.rotate(rot); ctx.scale(sc, sc);
+    const keepLit = it.keep ? seg(t, T.slash + 0.1, T.slash + 0.6) : 0;
+    const morph = it.keep ? seg(t, T.toCard, T.cardSet) : 0;
+    ctx.fillStyle = mix('#0d0c10', '#0e0d12', morph);
+    ctx.fillRect(-g.w / 2, -g.h / 2, g.w, g.h);
+    ctx.strokeStyle = keepLit > 0 ? mix('#5c574f', C.gold, keepLit) : 'rgba(244,239,230,0.3)';
+    ctx.lineWidth = (1.6 + keepLit * 0.6) * U; ctx.strokeRect(-g.w / 2, -g.h / 2, g.w, g.h);
+    ctx.globalAlpha = a * (1 - morph);
+    ctx.font = SERIF(600, 36 * U); ctx.fillStyle = keepLit > 0 ? mix(C.ink, C.gold, keepLit) : C.ink;
+    ctx.fillText(it.name, 0, 2 * U);
+    ctx.restore();
+  }
+  // 那一刀
+  const sw = seg(t, T.slash - 0.16, T.slash), fade = 1 - seg(t, T.slash + 0.05, T.slash + 0.7);
+  if (sw > 0 && fade > 0) {
+    const x1 = W + 60 * U, y1 = ZONE[0] - 40 * U, x2 = -60 * U, y2 = ZONE[0] + 760 * U, k = ease.outCubic(sw);
+    ctx.globalAlpha = fade; ctx.strokeStyle = C.gold; ctx.lineWidth = 5 * U * fade + 1 * U; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(lerp(x1, x2, k), lerp(y1, y2, k)); ctx.stroke();
+    ctx.globalAlpha = fade * 0.25; ctx.lineWidth = 22 * U; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(lerp(x1, x2, k), lerp(y1, y2, k)); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ───────── 6 牌：牌背 → 翻面是一面镜子 ─────────
+function cardBack(w, h) {
+  ctx.fillStyle = '#0e0d12'; ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.strokeStyle = C.gold; ctx.lineWidth = 2 * U; ctx.strokeRect(-w / 2 + 14 * U, -h / 2 + 14 * U, w - 28 * U, h - 28 * U);
+  ctx.lineWidth = 1 * U; ctx.strokeRect(-w / 2 + 24 * U, -h / 2 + 24 * U, w - 48 * U, h - 48 * U);
+  // 四角扇形光芒
+  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const cx = sx * (w / 2 - 24 * U), cy = sy * (h / 2 - 24 * U);
+    for (let i = 0; i <= 6; i++) {
+      const a = (sx < 0 ? 0 : Math.PI) + (sy < 0 ? 1 : -1) * (sx < 0 ? 1 : -1) * i * (Math.PI / 2) / 6;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * 56 * U, cy + Math.sin(a) * 56 * U); ctx.stroke();
+    }
+  }
+  // 中心：圆环 + 八芒星 + 上方新月
+  ctx.lineWidth = 1.4 * U;
+  ctx.beginPath(); ctx.arc(0, 0, 110 * U, 0, TAU); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, 98 * U, 0, TAU); ctx.stroke();
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8 - Math.PI / 2, r = i % 2 ? 26 * U : 86 * U; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  ctx.closePath(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, -200 * U, 30 * U, 0, TAU); ctx.stroke();
+  ctx.fillStyle = '#0e0d12'; ctx.beginPath(); ctx.arc(12 * U, -206 * U, 27 * U, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 200 * U, 6 * U, 0, TAU); ctx.fillStyle = C.gold; ctx.fill();
+  for (const yy of [-150, 150]) for (const xx of [-120, 120]) star4(xx * U, yy * U, 9 * U, C.gold, 0.9);
+}
+function cardFace(w, h, t, A = 1) {
+  const g = ctx.createRadialGradient(0, -h * 0.1, 0, 0, 0, h * 0.62);
+  g.addColorStop(0, '#1b1a21'); g.addColorStop(1, '#050507');
+  ctx.fillStyle = g; ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.strokeStyle = C.gold; ctx.lineWidth = 2 * U; ctx.strokeRect(-w / 2 + 14 * U, -h / 2 + 14 * U, w - 28 * U, h - 28 * U);
+  // 椭圆镜面，里面是倒过来的星
+  ctx.save(); ctx.beginPath(); ctx.ellipse(0, 0, w * 0.36, h * 0.40, 0, 0, TAU); ctx.clip();
+  const mg = ctx.createLinearGradient(0, -h * 0.4, 0, h * 0.4); mg.addColorStop(0, '#16151b'); mg.addColorStop(1, '#0a0a0d');
+  ctx.fillStyle = mg; ctx.fillRect(-w / 2, -h / 2, w, h);
+  for (let i = 0; i < NC; i += 2) {
+    const p = starAt(i, t), sx = (W - p.x - W / 2) * 0.42, sy = (p.y - H / 2) * 0.42;
+    ctx.globalAlpha = A * 0.9 * starAlpha(i, t); ctx.fillStyle = STARS[i].gold ? C.gold : C.ink;
+    ctx.beginPath(); ctx.arc(sx, sy, STARS[i].r * 0.8, 0, TAU); ctx.fill();
+  }
+  // 一道斜光扫过
+  const sk = seg(t, T.flip + 0.25, T.flip + 1.5);
+  if (sk > 0 && sk < 1) {
+    const sx = lerp(-w, w, ease.inOutCubic(sk));
+    const lg = ctx.createLinearGradient(sx - 90 * U, 0, sx + 90 * U, 0);
+    lg.addColorStop(0, 'rgba(244,239,230,0)'); lg.addColorStop(0.5, 'rgba(244,239,230,0.16)'); lg.addColorStop(1, 'rgba(244,239,230,0)');
+    ctx.globalAlpha = A; ctx.save(); ctx.rotate(-0.35); ctx.fillStyle = lg; ctx.fillRect(-w, -h, 2 * w, 2 * h); ctx.restore();
+  }
+  ctx.restore();
+  ctx.globalAlpha = A; ctx.strokeStyle = rgba(C.ink, 0.7); ctx.lineWidth = 1.5 * U;
+  ctx.beginPath(); ctx.ellipse(0, 0, w * 0.36, h * 0.40, 0, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = C.gold; ctx.lineWidth = 1 * U;
+  ctx.beginPath(); ctx.ellipse(0, 0, w * 0.36 + 10 * U, h * 0.40 + 10 * U, 0, 0, TAU); ctx.stroke();
+}
+function drawCard(t) {
+  if (t < T.cardSet - 0.25 || t > 53.56) return;
+  const fk = ease.inOutCubic(seg(t, T.flip - 0.35, T.flip + 0.35));
+  const sx = Math.abs(Math.cos(Math.PI * fk)), lift = 1 + 0.05 * Math.sin(Math.PI * fk);
+  const push = ease.inQuad(seg(t, 52.95, 53.55));
+  const appear = seg(t, T.cardSet - 0.25, T.cardSet + 0.1);
+  const breathe = 1 + 0.008 * Math.sin((t - T.cardSet) * 1.4);
+  const A = appear * (1 - push);
+  ctx.save(); ctx.globalAlpha = A;
+  ctx.translate(CARD.cx, CARD.cy); ctx.scale(sx * lift * breathe * (1 + push * 2.2), lift * breathe * (1 + push * 2.2));
+  if (fk < 0.5) cardBack(CARD.w, CARD.h); else cardFace(CARD.w, CARD.h, t, A);
+  ctx.restore();
+  // 代码注释
+  const ca = io(t, T.comment, 50.15, 0.5, 0.3);
+  if (ca > 0) {
+    ctx.save(); ctx.font = MONO(25 * U);
+    const n = Math.floor(clamp(seg(t, T.comment, T.comment + 0.9)) * COMMENT.length + 1e-6);
+    label(COMMENT.slice(0, n), X0, 0.405 * H, ca, C.gold, 25 * U);
+    ctx.restore();
+  }
+}
+
+// ───────── 7 测试 ─────────
+const CHECKS = ['✓ 文案字数', '✓ 禁用词', '✓ 重复句', '✓ 旧记录兼容'];
+function drawTest(t) {
+  if (t < 55.5) return;
+  const la = io(t, 55.9, DUR + 1, 0.5, 0.3);
+  label(LABELS.test, X0, CAP_Y - 40 * U, io(t, 55.9, 58.0, 0.4, 0.3), C.gold, 28 * U);
+  // 测试项
+  CHECKS.forEach((c, i) => {
+    const a0 = 56.3 + i * 0.22, k = glide(seg(t, a0, a0 + 0.4));
+    const dimK = seg(t, 58.0, 58.6);
+    label(c, X0 + (1 - k) * 30 * U, ZONE[0] + 30 * U + i * 56 * U, k * lerp(0.9, 0.35, dimK), i === 1 ? C.gold : C.dim, 32 * U);
+  });
+  // 终端
+  const ta = glide(seg(t, T.termA - 0.3, T.termA + 0.2));
+  if (ta > 0) {
+    const bx = X0, by = ZONE[0] + 280 * U, bw = CW, bh = 250 * U;
+    ctx.save(); ctx.globalAlpha = ta;
+    ctx.fillStyle = 'rgba(244,239,230,0.03)'; ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = rgba(C.gold, 0.5); ctx.lineWidth = 1.5 * U; ctx.strokeRect(bx, by, bw, bh);
+    const n = Math.floor(clamp(seg(t, T.termA, T.termB)) * TERM[0].length + 1e-6);
+    ctx.font = MONO(40 * U); ctx.fillStyle = C.ink; ctx.textBaseline = 'alphabetic';
+    ctx.fillText(TERM[0].slice(0, n), bx + 36 * U, by + 92 * U);
+    if (t >= T.result) {
+      const k = spring(t - T.result, { freq: 2.2, damp: 0.6 });
+      ctx.font = MONO(72 * U * (0.7 + 0.3 * k)); ctx.fillStyle = C.gold;
+      ctx.fillText(TERM[1], bx + 36 * U, by + 196 * U);
+    } else if (t > T.termB && Math.floor(t * 3) % 2 === 0) { ctx.fillStyle = C.gold; ctx.fillRect(bx + 36 * U, by + 150 * U, 22 * U, 46 * U); }
+    ctx.restore();
+  }
+  // 署名
+  const sa = glide(seg(t, T.sign, T.sign + 0.8));
+  if (sa > 0) { ctx.font = MONO(26 * U); label(SIGN, X0, ZONE[1] + 10 * U, sa * 0.75, C.dim, 26 * U); }
+}
+
+// ───────── 组合 ─────────
+function sceneLabels(t) {
+  label(LABELS.list, X0, CAP_Y - 40 * U, io(t, 13.7, 19.6, 0.4, 0.3), C.gold, 28 * U);
+  label(LABELS.date, X0, CAP_Y - 40 * U, io(t, 26.9, 31.6, 0.4, 0.3), C.gold, 28 * U);
+  label(LABELS.file, X0, CAP_Y - 40 * U, io(t, 47.45, 50.0, 0.4, 0.3), C.gold, 28 * U);
+}
+
+window.DUR = DUR;
+window.render = t => {
+  ctx.save();
+  drawBackground(t);
+  // 星空在 269 个点升上去以后才属于背景
+  const starsOn = (() => { if (t < T.lift) return 0; return 1; })();
+  const lifting = t >= T.histA && t <= T.liftB + 0.1;
+  if (!lifting) drawStars(t, starsOn * (t > 53.3 ? lerp(1, 0.55, seg(t, 53.3, 54.5)) : 1));
+  else {
+    // 升空过程里，已经升完的点由 drawRepo 画在星的位置上，交接时不闪
+  }
+  drawAsk(t);
+  drawRepo(t);
+  drawList(t);
+  drawGold(t);
+  drawTiles(t);
+  drawCard(t);
+  drawTest(t);
+  sceneLabels(t);
+  for (const L of CAPLAYOUT) drawCaption(t, L);
+  drawGrain(t);
+  ctx.restore();
+};
+
+await loadFonts([SERIF(900, 84), SERIF(600, 40), MONO(30), SANS(30)]);
+// 字体加载后重算排版
+CAPLAYOUT.forEach(L => { ctx.font = SERIF(900, L.size); const wmax = Math.max(...L.lines.map(l => ctx.measureText(l).width)); if (wmax > CW) L.size *= CW / wmax; });
+{ ctx.font = SERIF(600, 38 * U); const gap = 30 * U, lh = 66 * U; let x = X0, y = ZONE[0] + 30 * U;
+  LIST.forEach(it => { it.ww = ctx.measureText(it.w).width; if (x + it.ww > X0 + CW) { x = X0; y += lh; } it.x = x; it.y = y; x += it.ww + gap; }); }
+window.render(0);
+window.READY = true;
+</script>
+</body>
+</html>
