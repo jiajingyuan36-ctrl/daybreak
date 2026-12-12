@@ -1,4 +1,5 @@
 'use client';
+import {LineIcon} from './line-icon';
 // 「你是哪张塔罗牌」测试页：开场 → 12 道题（一题一屏，点了就进下一题）→ 结果。
 // 结果只存在这台设备（daybreak:quiz:v1），不上传。分享图在本机用 Canvas 画。
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
@@ -39,7 +40,7 @@ export function QuizApp(){
    <p className="quiz-eyebrow">22 张大阿卡纳 · 22 种性格</p>
    <h1>你是哪张塔罗牌？</h1>
    <p className="quiz-sub">12 道题，一分钟。<br/>在 22 张大牌里，找到最像你的那一张。</p>
-   <button type="button" className="quiz-primary" onClick={start}>开始测试<span aria-hidden="true">→</span></button>
+   <button type="button" className="quiz-primary" onClick={start}>开始测试<span aria-hidden="true"><LineIcon symbol="→"/></span></button>
    {saved&&<button type="button" className="text-button quiz-last" onClick={showSaved}>上次测出来是{cardById(saved.card).nameZh}，再看一眼 →</button>}
    <p className="quiz-note">性格测试，不预测，不算命。结果只存在你自己的手机里。</p>
   </section>}
@@ -80,7 +81,7 @@ export function QuizResult({id,onRetry,shared=false}:{id:string;onRetry?:()=>voi
    <EditorialSection number="II" title="盲点" heading="h2"><p>{r.blind}</p></EditorialSection>
    <EditorialSection number="III" title="今天做一件事" heading="h2" className="ritual-ticket"><p>{r.act}</p></EditorialSection>
   </div>
-  {shared?<div className="quiz-actions"><a className="quiz-primary" href="/quiz/?from=share" onClick={()=>track('quiz-from-share',{card:id})}>测测你是哪一张<span aria-hidden="true">→</span></a><p className="quiz-note">12 道题，一分钟。性格测试，不算命。</p></div>
+  {shared?<div className="quiz-actions"><a className="quiz-primary" href="/quiz/?from=share" onClick={()=>track('quiz-from-share',{card:id})}>测测你是哪一张<span aria-hidden="true"><LineIcon symbol="→"/></span></a><p className="quiz-note">12 道题，一分钟。性格测试，不算命。</p></div>
   :<>
    <div className="quiz-actions">
     <button type="button" className="quiz-primary" onClick={()=>makePoster()} disabled={busy}>{busy?'正在生成…':'生成结果图'}</button>
@@ -88,7 +89,7 @@ export function QuizResult({id,onRetry,shared=false}:{id:string;onRetry?:()=>voi
     <p className="quiz-status" role="status" aria-live="polite">{status}</p>
     {onRetry&&<button type="button" className="text-button" onClick={onRetry}>重新测一次</button>}
    </div>
-   <div className="quiz-next"><p>测完了。抽一张今天的牌，看看它想提醒你什么。</p><a className="quiz-secondary" href="/ritual/?from=quiz">抽今天的牌<span aria-hidden="true">→</span></a></div>
+   <div className="quiz-next"><p>测完了。抽一张今天的牌，看看它想提醒你什么。</p><a className="quiz-secondary" href="/ritual/?from=quiz">抽今天的牌<span aria-hidden="true"><LineIcon symbol="→"/></span></a></div>
   </>}
   {/* 浮层直接挂到 body 上：换屏动画给外层留了 transform，fixed 定位会相对外层而不是屏幕 */}
   {poster&&createPortal(<div className="quiz-sheet" role="dialog" aria-modal="true" aria-label="结果图" onClick={e=>{if(e.target===e.currentTarget)setPoster(null)}}>

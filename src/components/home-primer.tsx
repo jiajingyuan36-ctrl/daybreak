@@ -1,3 +1,4 @@
+import {LineIcon} from './line-icon';
 // 首页第一屏下面的塔罗入门：给第一次接触塔罗的人看，三分钟读完。
 // 静态渲染（不需要 'use client'），文字直接在 HTML 里，搜索引擎也读得到。
 // 「晨启的做法」一节写的是网站真实的做法，和 app/about/page.tsx 对得上；改了抽牌、牌面或存储的做法，两处一起改。
@@ -40,11 +41,11 @@ export function HomePrimer(){
      <li><b>不吓人，不收费改运。</b>不说「一定会」，不讲灾祸，不卖开运物品。塔罗在这里是整理想法的工具，不预测未来。</li>
      <li><b>记录只在你手机里。</b>不用注册，抽牌记录只存在你自己的浏览器里，随时可以导出或清除。</li>
     </ul>
-    <p className="primer-more"><a href="/about/">完整的做法写在「关于与方法」→</a></p>
+    <p className="primer-more"><a href="/about/">完整的做法写在「关于与方法」<LineIcon symbol="→"/></a></p>
    </EditorialSection>
   </div>
   <div className="primer-actions">
-   <a className="home-cta" href="/ritual/?from=primer" data-umami-event="primer-draw">抽一张今天的牌<span aria-hidden="true">→</span></a>
+   <a className="home-cta" href="/ritual/?from=primer" data-umami-event="primer-draw">抽一张今天的牌<span aria-hidden="true"><LineIcon symbol="→"/></span></a>
    <p><a href="/encyclopedia/" data-umami-event="primer-cards">看全部 78 张牌</a><span aria-hidden="true">·</span><a href="/quiz/?from=primer" data-umami-event="primer-quiz">测你是哪张牌</a></p>
   </div>
  </section>;

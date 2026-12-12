@@ -1,4 +1,5 @@
 'use client';
+import {LineIcon} from '../line-icon';
 // 牌阵抽牌：78 张宽幅拱桥牌扇 + 交错洗牌 + 指尖划过时的高斯波浪 + 飞入下方牌位槽。
 // 洗牌四段（状态机）：合拢成一摞 → 左右分叠 → 交错切入 → 呼吸归正（金色涟漪）→ 沿拱桥一抹推开 → 可以选牌。
 // 拱桥：虚拟圆心在牌扇下方远处，第 i 张牌 t∈[-1,1]，θ = t × 28°，x = sin θ × R，y = (1 − cos θ) × R（中间高、两端低）。
@@ -97,16 +98,16 @@ export function RibbonDeck({size,shuffleKey,slots,chosen,busy,title,question,onP
     {[...Array(N).keys()].map(i=><div key={i} ref={el=>{cards.current[i]=el}} className={`ribbon-card${i===active?' is-active':''}`} style={style(i)} dangerouslySetInnerHTML={{__html:BACK}}/>)}
     <span className="ribbon-ripple" style={{left:0,top:ch/2}} aria-hidden="true"/>
    </div>
-   <button type="button" className="ribbon-nav prev" aria-label="往左挑一张" onClick={()=>nudge(-1)} onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()}>‹</button>
-   <button type="button" className="ribbon-nav next" aria-label="往右挑一张" onClick={()=>nudge(1)} onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()}>›</button>
+   <button type="button" className="ribbon-nav prev" aria-label="往左挑一张" onClick={()=>nudge(-1)} onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()}><LineIcon symbol="‹"/></button>
+   <button type="button" className="ribbon-nav next" aria-label="往右挑一张" onClick={()=>nudge(1)} onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()}><LineIcon symbol="›"/></button>
   </div>
   <p className="ribbon-hint" aria-live="polite">{hint}</p>
   <div className="ribbon-tray">{slots.map((name,k)=><div className={`ribbon-slot${chosen[k]!==undefined?' is-filled':''}`} key={k}>
    <div className="slot-well" ref={el=>{slotEls.current[k]=el}} style={{width:Math.round(cw*.72),height:Math.round(ch*.72)}}>{chosen[k]!==undefined&&<span className="slot-card" dangerouslySetInnerHTML={{__html:BACK}}/>}</div>
-   <span className="slot-label">{k+1} · {name}{chosen[k]!==undefined&&<button type="button" aria-label={`把第 ${k+1} 张放回牌扇`} onClick={()=>unpick(k)}>×</button>}</span></div>)}</div>
+   <span className="slot-label">{k+1} · {name}{chosen[k]!==undefined&&<button type="button" aria-label={`把第 ${k+1} 张放回牌扇`} onClick={()=>unpick(k)}><LineIcon symbol="×"/></button>}</span></div>)}</div>
   <div className="ribbon-actions">
    <button type="button" className="ribbon-btn" disabled={busy||phase!=='ready'} onClick={onShuffle}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3"/></svg>洗牌</button>
-   <button type="button" className="ribbon-btn" disabled={full||phase!=='ready'} onClick={auto}><span aria-hidden="true">✦</span>替我选一张</button>
+   <button type="button" className="ribbon-btn" disabled={full||phase!=='ready'} onClick={auto}><span aria-hidden="true"><LineIcon symbol="✦"/></span>替我选一张</button>
    {slots.length>1&&<button type="button" className="ribbon-btn ribbon-confirm" disabled={!full} onClick={onConfirm}>确认牌面<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11L11 5M6 5h5v5"/></svg></button>}
   </div>
  </div>}

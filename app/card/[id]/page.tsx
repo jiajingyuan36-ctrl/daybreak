@@ -1,3 +1,4 @@
+import {LineIcon,AstroText} from '../../../src/components/line-icon';
 import type {Metadata} from 'next';
 import {BookmarkButton} from '../../../src/components/bookmark-button';
 import {notFound} from 'next/navigation';
@@ -24,7 +25,7 @@ export default async function CardPage({params}:{params:Promise<{id:string}>}){c
  const k=knowledgeById(c.id),d=cardDeep(c.id),astro=cardAstro(c.id),i=cards.indexOf(c),prev=cards[(i+77)%78],next=cards[(i+1)%78];
  const group=c.arcanaType==='major'?`大阿卡纳 · ${String(c.number).padStart(2,'0')}`:`小阿卡纳 · ${c.suit}`;
  return <main className="page-shell legal-page card-page">
-  <nav className="card-crumb" aria-label="位置"><a href="/encyclopedia/">图鉴</a><span aria-hidden="true">›</span><span>{c.nameZh}</span></nav>
+  <nav className="card-crumb" aria-label="位置"><a href="/encyclopedia/">图鉴</a><span aria-hidden="true"><LineIcon symbol="›"/></span><span>{c.nameZh}</span></nav>
   <header className="card-head"><TarotPlate className="card-art" fetchPriority="high" loading="eager" src={cardImageUrl(c.id)} alt={`${c.nameZh}（1909 年原版韦特塔罗）`} width={350} height={600}/><div><p className="card-group">{group}</p><h1>{c.nameZh}</h1><p className="card-en">{c.nameEn}</p><BookmarkButton item={{kind:'card',id:c.id}} className="card-bm"/><p className="card-intro">{c.plainIntro}</p></div></header>
   <EditorialSection number="I" title="正位" heading="h2"><ul className="card-keys" aria-label="正位关键词">{c.keywordsUpright.map(x=><li key={x}>{x}</li>)}</ul><p>{c.meaningUpright}</p></EditorialSection>
   <EditorialSection number="II" title="逆位" heading="h2"><ul className="card-keys" aria-label="逆位关键词">{c.keywordsReversed.map(x=><li key={x}>{x}</li>)}</ul><p>{c.meaningReversed}</p></EditorialSection>
@@ -34,9 +35,9 @@ export default async function CardPage({params}:{params:Promise<{id:string}>}){c
   {d&&<section className="card-deep card-yes"><h2>{c.nameZh}牌是 yes 还是 no</h2><p><b className="yes-mark">{d.yes}</b>{d.yesWhy}</p></section>}
   {d&&<section className="card-deep"><h2>关于{c.nameZh}牌的常见误读</h2><ul className="card-misread">{d.misread.map(([a,b])=><li key={a}><p className="mis-a">「{a}」</p><p>{b}</p></li>)}</ul></section>}
   <EditorialSection number="III" title="今天可做" heading="h2" className="ritual-ticket"><p>{c.action}</p><p className="card-question">晚上可以问问自己：{c.reflectionPrompt}</p></EditorialSection>
-  <section><h2>牌面符号</h2><p>{k.symbols}</p><p className="card-meta">元素：{k.element}</p>{astro&&<p className="card-meta">星座对应：{textGlyph(astro.label)}{astro.title?`（${astro.title.zh}）`:''}。{astro.plain}</p>}</section>
+  <section><h2>牌面符号</h2><p>{k.symbols}</p><p className="card-meta">元素：{k.element}</p>{astro&&<p className="card-meta">星座对应：<AstroText text={astro.label}/>{astro.title?`（${astro.title.zh}）`:''}。{astro.plain}</p>}</section>
   {d&&<section className="card-deep card-faq"><h2>常见问题</h2>{d.faq.map(([q,a])=><div key={q} className="faq-item"><h3>{q}</h3><p>{a}</p></div>)}<script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify({'@context':'https://schema.org','@type':'FAQPage',mainEntity:d.faq.map(([q,a])=>({'@type':'Question',name:q,acceptedAnswer:{'@type':'Answer',text:a}}))})}}/></section>}
   <section className="card-source"><h2>出处与说明</h2><p>{k.tradition}{k.editorialNote}</p><p><a href={k.source} target="_blank" rel="noreferrer">韦特《塔罗图解》原文（维基文库）</a></p>{astro&&<p>{ASTRO_SOURCE_LEAD}<a href={ASTRO_SOURCE_URL} target="_blank" rel="noreferrer">{ASTRO_SOURCE_LINK}</a>。</p>}<p>塔罗在这里是帮你整理想法的工具，不预测确定的结果。</p></section>
-  <div className="card-cta"><a className="card-draw" href="/ritual/"><span aria-hidden="true">✦</span>抽今天的牌</a><a href="/encyclopedia/">看全部 78 张</a></div>
+  <div className="card-cta"><a className="card-draw" href="/ritual/"><span aria-hidden="true"><LineIcon symbol="✦"/></span>抽今天的牌</a><a href="/encyclopedia/">看全部 78 张</a></div>
   <nav className="card-pager" aria-label="上一张和下一张"><a href={`/card/${prev.id}/`} rel="prev"><small>上一张</small>{prev.nameZh}</a><a href={`/card/${next.id}/`} rel="next"><small>下一张</small>{next.nameZh}</a></nav>
  </main>}

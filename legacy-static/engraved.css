@@ -273,3 +273,38 @@ html body .ins-done p{color:var(--muted)}
 html body .ins-back{width:84px;aspect-ratio:240/400;margin:56px auto 0;opacity:.55;transform:rotate(-6deg);outline:var(--hair) solid rgba(var(--orn),.25);outline-offset:5px}
 html body .ins-back svg{display:block;width:100%;height:100%}
 @media (max-width:560px){html body .ins-why{grid-template-columns:1fr}html body .ins-why li{background:linear-gradient(90deg,transparent,rgba(var(--orn),.16),transparent) top/100% var(--hair) no-repeat;padding:14px 4px}html body .ins-why li:first-child{background:none}}
+
+/* Shared motion and restrained surfaces. */
+
+html body .line-icon{display:inline-block;width:1em;height:1em;vertical-align:-.12em;flex:none;overflow:visible}
+.icon-wrap{display:inline-flex;align-items:center;vertical-align:middle}
+html body .shared-header{position:sticky!important;top:0;isolation:isolate;z-index:130!important;transform-origin:top center;transition:transform var(--motion-micro) var(--motion-ease)!important}
+html body .shared-header::before{content:'';position:absolute;inset:0 -3vw;z-index:-1;pointer-events:none;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px)!important;border-bottom:1px solid var(--line);opacity:0;transition:opacity var(--motion-micro) var(--motion-ease)}
+html body .shared-header.is-scrolled::before{opacity:1}
+html body .shared-header.is-scrolled{transform:translateY(-3px)}
+html body .nav-mark{transition:transform var(--motion-micro) var(--motion-ease),opacity var(--motion-micro) var(--motion-ease)}
+html:not([data-theme=light]){--text-muted:#aaa49b;--muted:#aaa49b}
+html body :is(input,textarea)::placeholder{color:var(--text-muted);opacity:1}
+html body :is(.ritual-date,.birth-note,.ask-privacy,.home-question-hint){opacity:1!important;color:var(--text-muted)!important}
+html body .insp-meta{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;margin:14px 0 20px}
+html body .insp-meta .insp-astro{margin:0}
+html body .insp-meta .insp-bm{margin:0;position:static}
+html body .codex-face img{transition:opacity var(--motion-stage) var(--motion-ease)!important}
+html body .codex-face::after{transition:opacity var(--motion-stage) var(--motion-ease)!important}
+html body dialog.inspector[open]{animation:polish-enter var(--motion-stage) var(--motion-ease) both}
+html body dialog.inspector::backdrop{background:#0f0f11b3;backdrop-filter:blur(8px)!important;animation:polish-fade var(--motion-stage) var(--motion-ease) both}
+html body dialog.inspector.is-closing{animation:polish-exit var(--motion-micro) var(--motion-ease) both}
+html body dialog.inspector.is-closing::backdrop{animation:polish-fade var(--motion-micro) var(--motion-ease) reverse both}
+html body .spread-positions{max-height:34svh;overflow:auto;overscroll-behavior:contain;transform-origin:top;scrollbar-width:thin}
+html body .consult-form>.shuffle-button{position:sticky;bottom:12px;z-index:3;background:var(--bg)!important;border:1px solid var(--line)!important}
+html body :is(.dipper-ritual,.card-scene){scroll-margin-top:100px;animation:polish-enter var(--motion-stage) var(--motion-ease) both}
+html body :is(.insp-card,.flight-card){transform-style:preserve-3d}
+html body :is(.insp-face,.flight-face){backface-visibility:hidden;-webkit-backface-visibility:hidden}
+@keyframes polish-enter{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes polish-exit{to{opacity:0;transform:translateY(4px) scale(.985)}}
+@keyframes polish-fade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}html body *,html body *::before,html body *::after,html body dialog::backdrop{animation:none!important;transition:none!important;scroll-behavior:auto!important}html body .shared-header.is-scrolled{transform:none}}
+html:root:not([data-theme=light]){--bg-primary:#0F0F11;--bg-surface:#0F0F11;--bg:#0F0F11;--text-muted:#aaa49b;--text-secondary:#b5aea2;--muted:#aaa49b}
+html:root[data-theme=light]{--bg-primary:#F4EFE6;--bg:#F4EFE6}
+:root{--ease-soft:var(--motion-ease);--spring-release:var(--motion-ease)}
+html body :is(button,a,input,select,textarea,.is-releasing){transition-property:transform,opacity!important;transition-duration:var(--motion-micro)!important;transition-timing-function:var(--motion-ease)!important}

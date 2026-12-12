@@ -1,3 +1,4 @@
+import {lineIcon} from './line-icons.ts';
 // 北斗仪式：在此刻此地的真实星空里，依次点亮北斗七星，斗柄转向哪里，就从那里取出今天的牌。
 // 画面：Canvas 画背景星（按星等定大小和亮度，轻微闪烁）；SVG 画星图格线、地平线、78 张牌背的环、北斗、连线和星名；
 // 七颗星各有一个真正的按钮（≥44×44，可 Tab / Enter 点亮）。只用主题色 --fg / --muted / --line：深色是黑底暖白星，浅色是纸底墨色星。
@@ -32,7 +33,7 @@ export function mountDipper(host:HTMLElement,o:DipperOptions):DipperRitual{
 <div class="dipper-sky dipper-away"><canvas aria-hidden="true"></canvas><div class="dipper-hits"></div></div>
 <p class="dipper-hint" aria-live="polite">${o.lit?'七星已亮，斗柄正在转动':'从天枢开始，依次点亮七颗星'}</p>
 ${status?`<p class="dipper-status dipper-away">${status}</p>`:''}
-<div class="dipper-actions dipper-away">${o.lit?'':'<button type="button" class="primary dipper-all"><span aria-hidden="true">✦</span>一键点亮</button>'}</div>
+<div class="dipper-actions dipper-away">${o.lit?'':`<button type="button" class="primary dipper-all"><span aria-hidden="true">${lineIcon("✦")}</span>一键点亮</button>`}</div>
 ${dusk&&season?`<p class="dipper-season dipper-away">今天黄昏，斗柄指向${bearingLabel(dusk.handle)}。“斗柄${SEASON_DIR[season]}指，天下皆${season}。”<a href="${HEGUANZI.url}" target="_blank" rel="noreferrer">${HEGUANZI.source}</a></p>`:''}`;
  const skyBox=host.querySelector<HTMLElement>('.dipper-sky')!,canvas=skyBox.querySelector('canvas')!,hits=skyBox.querySelector<HTMLElement>('.dipper-hits')!;
  const hint=host.querySelector<HTMLElement>('.dipper-hint')!;

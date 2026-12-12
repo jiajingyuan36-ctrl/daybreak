@@ -1,4 +1,5 @@
 'use client';
+import {LineIcon,AstroText} from '../line-icon';
 // 图鉴：78 张牌的陈列室 + 单张检视台。
 // 数据全部来自现有的单一来源，不另写一份：牌名与白话文案（src/cards.ts ← src/plain.ts）、牌面符号与原典（src/knowledge.ts）、
 // 星座与元素对应（src/astro.ts）、牌面图（public/rws，1909 年原版扫描，78 张都有）、牌背（src/card-back.ts）。
@@ -63,7 +64,7 @@ export function Compendium(){
   <p className="codex-progress" aria-live="polite">{mine?<>已经遇见 <b>{met}</b> / 78 张牌</>:<>{list.length} / 78 张</>}</p>
   <div className="codex-grid" key={`${group}|${query}|${mine}`}>{list.map((c,i)=>{const seen=!!history[c.id],hide=mine&&!seen;
    return <button type="button" key={c.id} className={`codex-card${hide?' is-unmet':''}`} style={{['--i' as string]:Math.min(i,24)}} onClick={()=>setOpen(i)}>
-    <span className="codex-face">{hide?<span className="codex-back" dangerouslySetInnerHTML={{__html:BACK_USE}}/>:<TarotPlate src={cardImageUrl(c.id,true)} alt="" loading={i<9?'eager':'lazy'} fetchPriority={i<3?'high':'auto'} decoding="async" width={320} height={549} ref={el=>{if(el?.complete&&el.naturalWidth)el.classList.add('is-loaded')}} onLoad={e=>e.currentTarget.classList.add('is-loaded')} onError={e=>e.currentTarget.classList.add('is-loaded')}/>}<span className="codex-badge">{badge(c)}</span>{seen&&mine&&<span className="codex-seen" aria-hidden="true">✦</span>}</span>
+    <span className="codex-face">{hide?<span className="codex-back" dangerouslySetInnerHTML={{__html:BACK_USE}}/>:<TarotPlate src={cardImageUrl(c.id,true)} alt="" loading={i<9?'eager':'lazy'} fetchPriority={i<3?'high':'auto'} decoding="async" width={320} height={549} ref={el=>{if(el?.complete&&el.naturalWidth)el.classList.add('is-loaded')}} onLoad={e=>e.currentTarget.classList.add('is-loaded')} onError={e=>e.currentTarget.classList.add('is-loaded')}/>}<span className="codex-badge">{badge(c)}</span>{seen&&mine&&<span className="codex-seen" aria-hidden="true"><LineIcon symbol="✦"/></span>}</span>
     <span className="codex-name"><b>{c.nameZh}</b><small>{c.nameEn}</small>{mine&&<span className="sr-only">{seen?'，已遇见':'，还没遇见'}</span>}</span></button>})}</div>
   {!list.length&&<p className="codex-empty">没有找到这张牌。试试更短的关键词，或换一个牌组。</p>}
   {open!==null&&list[open]&&<CardInspector list={list} index={open} history={history} onIndex={setOpen} onClose={()=>setOpen(null)}/>}
@@ -74,6 +75,8 @@ function CardInspector({list,index,history,onIndex,onClose}:{list:Card[];index:n
  const dialog=useRef<HTMLDialogElement>(null),body=useRef<HTMLDivElement>(null),tilt=useRef<HTMLDivElement>(null);
  const [reversed,setReversed]=useState(false),[flipped,setFlipped]=useState(false),[zoom,setZoom]=useState(false);
  const c=list[index],k=knowledgeById(c.id),astro=astroLine(c),meet=history[c.id];
+ const closing=useRef(false);
+ const close=()=>{if(closing.current)return;closing.current=true;const d=dialog.current!;if(reduced()){d.close();return}d.classList.add('is-closing');setTimeout(()=>d.close(),220)};
  const swapping=useRef(false);
  useEffect(()=>{const d=dialog.current!;if(!d.open)d.showModal();const root=document.documentElement,prev=root.style.overflow;root.style.overflow='hidden';return()=>{root.style.overflow=prev}},[]);
  // 切牌：220ms 交叉淡化 + 微移（旧内容 110ms 淡出，新内容 110ms 淡入）
@@ -96,8 +99,8 @@ function CardInspector({list,index,history,onIndex,onClose}:{list:Card[];index:n
   // 手机上快速横划切牌；慢慢拖动只是倾斜
   if(e.pointerType!=='mouse'&&Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5&&performance.now()-p.t<450)go(dx<0?1:-1)}
  const side=reversed?'reversed':'upright',keywords=reversed?c.keywordsReversed:c.keywordsUpright,reading=reversed?c.meaningReversed:c.meaningUpright;
- return <dialog ref={dialog} className="inspector" aria-labelledby="insp-title" onClose={onClose} onClick={e=>{if(e.target===e.currentTarget)dialog.current?.close()}}>
-  <button type="button" className="insp-close" aria-label="关闭" onClick={()=>dialog.current?.close()}>×</button>
+ return <dialog ref={dialog} className="inspector" aria-labelledby="insp-title" onClose={onClose} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===e.currentTarget)close()}}>
+  <button type="button" className="insp-close" aria-label="关闭" onClick={()=>close()}><LineIcon symbol="×"/></button>
   <div className="insp-body" ref={body}>
    <section className="insp-stage" aria-label="牌面">
     <div className="insp-pad" onPointerMove={e=>{if(e.pointerType==='mouse'||press.current)move(e)}} onPointerDown={down} onPointerUp={up} onPointerCancel={()=>{press.current=null;aim(0,0)}} onPointerLeave={e=>{if(e.pointerType==='mouse')aim(0,0)}}>
@@ -107,17 +110,17 @@ function CardInspector({list,index,history,onIndex,onClose}:{list:Card[];index:n
        <div className="insp-face insp-back" aria-hidden="true" dangerouslySetInnerHTML={{__html:BACK_USE}}/>
       </div></div></div>
     <div className="insp-bar" role="toolbar" aria-label="检视">
-     <button type="button" aria-pressed={reversed} onClick={()=>{setReversed(r=>!r);triggerHaptic('light')}}><span aria-hidden="true">⇅</span>{reversed?'逆位':'正位'}</button>
-     <button type="button" aria-pressed={flipped} onClick={()=>{setFlipped(f=>!f);triggerHaptic('light')}}><span aria-hidden="true">↻</span>{flipped?'牌面':'牌背'}</button>
-     <button type="button" aria-pressed={zoom} onClick={()=>setZoom(z=>!z)}><span aria-hidden="true">⤢</span>{zoom?'还原':'放大'}</button>
-     <span className="insp-nav"><button type="button" aria-label="上一张" onClick={()=>go(-1)}>‹</button><span className="insp-pos">{index+1} / {list.length}</span><button type="button" aria-label="下一张" onClick={()=>go(1)}>›</button></span>
+     <button type="button" aria-pressed={reversed} onClick={()=>{setReversed(r=>!r);triggerHaptic('light')}}><span aria-hidden="true"><LineIcon symbol="⇅"/></span>{reversed?'逆位':'正位'}</button>
+     <button type="button" aria-pressed={flipped} onClick={()=>{setFlipped(f=>!f);triggerHaptic('light')}}><span aria-hidden="true"><LineIcon symbol="↻"/></span>{flipped?'牌面':'牌背'}</button>
+     <button type="button" aria-pressed={zoom} onClick={()=>setZoom(z=>!z)}><span aria-hidden="true"><LineIcon symbol="⤢"/></span>{zoom?'还原':'放大'}</button>
+     <span className="insp-nav"><button type="button" aria-label="上一张" onClick={()=>go(-1)}><LineIcon symbol="‹"/></button><span className="insp-pos">{index+1} / {list.length}</span><button type="button" aria-label="下一张" onClick={()=>go(1)}><LineIcon symbol="›"/></button></span>
     </div>
    </section>
    <article className="insp-dossier">
     <p className="insp-eyebrow">{eyebrow(c)}</p>
     <h2 id="insp-title">{c.nameZh}<span> · {c.nameEn.toUpperCase()}</span></h2>
-    {astro&&<p className="insp-astro">{astro}</p>}
-    <BookmarkButton item={{kind:'card',id:c.id}} className="insp-bm"/>
+    <div className="insp-meta">{astro&&<p className="insp-astro"><AstroText text={astro}/></p>}
+    <BookmarkButton item={{kind:'card',id:c.id}} className="insp-bm"/></div>
     <div key={side} className="insp-swap">
      <p className="insp-chips">{keywords.map(w=><span key={w}>{w}</span>)}</p>
      <EditorialSection number="I" title="这张牌在说什么"><p>{c.plainIntro}</p>{k?.symbols&&<p className="insp-symbols">{k.symbols}</p>}</EditorialSection>
@@ -127,8 +130,8 @@ function CardInspector({list,index,history,onIndex,onClose}:{list:Card[];index:n
     <section><h3>放到生活里</h3><dl className="insp-aspects"><div><dt>关系</dt><dd>{c.lifeAspects.love}</dd></div><div><dt>学业事业</dt><dd>{c.lifeAspects.work}</dd></div><div><dt>资源与精力</dt><dd>{c.lifeAspects.money}</dd></div></dl></section>
     <section><h3>晚间回顾</h3><p>{c.reflectionPrompt}</p></section>
     {cardAstro(c.id)?.plain&&<EditorialSection number="IV" title="星象对应"><p className="insp-note">{cardAstro(c.id)!.plain}</p></EditorialSection>}
-    <p className="insp-echo">✦ {meet?<>在你的晨启记录里，这张牌和你相遇过 {meet.count} 次{meet.reversed?`（其中逆位 ${meet.reversed} 次）`:''}，最近一次是 {meet.last}。</>:'这张牌还在等你们第一次相遇。'}</p>
-    <p className="insp-page"><a href={`/card/${c.id}/`}>打开这张牌的完整页面（可以分享）→</a></p>
+    <p className="insp-echo"><LineIcon symbol="✦"/> {meet?<>在你的晨启记录里，这张牌和你相遇过 {meet.count} 次{meet.reversed?`（其中逆位 ${meet.reversed} 次）`:''}，最近一次是 {meet.last}。</>:'这张牌还在等你们第一次相遇。'}</p>
+    <p className="insp-page"><a href={`/card/${c.id}/`}>打开这张牌的完整页面（可以分享）<LineIcon symbol="→"/></a></p>
     {k?.source&&<p className="insp-source"><a href={k.source} target="_blank" rel="noreferrer">Waite《The Pictorial Key to the Tarot》原文</a></p>}
    </article>
   </div>

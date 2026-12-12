@@ -1,4 +1,5 @@
 'use client';
+import {LineIcon} from './line-icon';
 import {useEffect,useState} from 'react';
 import {SIGNS,birthSign,type Sign} from '../astro';
 import {pairReading,signById,PAIR_SOURCES} from '../synastry';
@@ -27,7 +28,7 @@ export function PairReading(){const [a,setA]=useState<Sign|null>(null),[b,setB]=
  return <div className="pair-reading">
   <div className="pair-inputs"><Person label="你" sign={a} onSign={setA}/><Person label="TA" sign={b} onSign={setB}/></div>
   {r&&a&&b&&<section className="pair-result" aria-live="polite">
-   <h2>{a.zh}<span className="pair-x">×</span>{b.zh}</h2><p className="pair-tag">{r.tag}</p>
+   <h2>{a.zh}<span className="pair-x"><LineIcon symbol="×"/></span>{b.zh}</h2><p className="pair-tag">{r.tag}</p>
    <p className="pair-one">{r.one}</p>
    <h3>你们的相处底色</h3>{r.base.map(t=><p key={t}>{t}</p>)}
    <h3>古典里的你们</h3>{r.classical.map(t=><p key={t}>{t}</p>)}
