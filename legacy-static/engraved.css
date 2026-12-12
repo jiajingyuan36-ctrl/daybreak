@@ -307,4 +307,4 @@ html body :is(.insp-face,.flight-face){backface-visibility:hidden;-webkit-backfa
 html:root:not([data-theme=light]){--bg-primary:#0F0F11;--bg-surface:#0F0F11;--bg:#0F0F11;--text-muted:#aaa49b;--text-secondary:#b5aea2;--muted:#aaa49b}
 html:root[data-theme=light]{--bg-primary:#F4EFE6;--bg:#F4EFE6}
 :root{--ease-soft:var(--motion-ease);--spring-release:var(--motion-ease)}
-html body :is(button,a,input,select,textarea,.is-releasing){transition-property:transform,opacity!important;transition-duration:var(--motion-micro)!important;transition-timing-function:var(--motion-ease)!important}
+@media(prefers-reduced-motion:no-preference){html body :is(button,a,input,select,textarea,.is-releasing){transition-property:transform,opacity!important;transition-duration:var(--motion-micro)!important;transition-timing-function:var(--motion-ease)!important}}
