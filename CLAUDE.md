@@ -42,7 +42,7 @@ npm run build
 
 - src/bookmarks.ts、src/components/bookmark-button.tsx、src/components/bookmarks-page.tsx、app/bookmarks/：书签（2026-11-20）。可以收一张牌（牌页、图鉴检视台）或某一天的结果（今日结果页，app.ts 的 dayBookmark）。存在 daybreak:bookmarks:v1，和抽牌记录分开存（React 页面和旧版页面各自读写，互不覆盖）；设置页导出备份时带上 bookmarks，导入时一并恢复。书签页不进 sitemap、不让搜索引擎收录。某一天的书签链到 /history/#day=日期，app.ts 启动时读这个 hash 直接打开那一天。tests/bookmarks.test.ts 覆盖。
 
-- video/：短视频项目（Remotion 4.0.545，2026-11-21 装）。独立的 package.json，在 video/ 里 npm install、npx remotion studio 预览、npx remotion render <id> out/<名>.mp4 出片；和网站的类型检查、构建、部署都分开。Remotion 官方的 AI Skill 装在 .claude/skills/remotion-best-practices/（总入口，其余子 Skill 在它的子目录里，按需读）。src/Check.tsx 只是装好时确认能渲染的测试片。
+- video/：短视频项目（Remotion 4.0.545，2026-11-21 装）。独立的 package.json，在 video/ 里 npm install、npx remotion studio 预览、npx remotion render <id> out/<名>.mp4 出片；和网站的类型检查、构建、部署都分开。Remotion 官方的 AI Skill 装在 .claude/skills/remotion-best-practices/（总入口，其余子 Skill 在它的子目录里，按需读）。src/Check.tsx 只是装好时确认能渲染的测试片。做心理科普短视频时先读 content-kit/视频检查清单.md（前几期踩过的坑，按阶段列），交付前逐条对一遍；踩到新坑就往里加。
 
 - src/card-deep.ts：单张牌页的长内容（感情、学业事业的正逆位，是还是否，常见误读，常见问题；常见问题同时写成 FAQPage 结构化数据）。分批写：大阿卡纳和权杖已完成，圣杯、宝剑、星币按花色补；tests/card-deep.test.ts 检查字数、套话、含糊词和重复句。字体缺字时不要绕开常用词：用 Adobe 思源宋体 2.003 的 SubsetOTF/CN/SourceHanSerifCN-Regular.otf，按 serif-sc-core.txt 加新字重新抽字（保留原有 GSUB/GPOS 特性、名字改成 DaybreakSerif），再运行 node scripts/font-css.mjs。
 - src/quiz.ts、src/components/quiz-app.tsx、app/quiz/：性格测试「你是哪张塔罗牌」（/quiz/，结果分享页 /quiz/m0/ … /quiz/m21/）。题目、计分、22 种结果都在 src/quiz.ts（文案走 tests/quiz.test.ts 的套话与字数检查，并模拟随机答题检查 22 种结果分布均匀）；结果图在 src/quiz-poster.ts（牌面人物没穿衣服的 6 张牌改画牌背）；链接预览图由 scripts/build-quiz-og.mjs 生成在 public/og/quiz/。content-kit/quiz/ 里的草稿只是初稿，以 src/quiz.ts 为准。
